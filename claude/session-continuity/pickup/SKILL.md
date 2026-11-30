@@ -94,6 +94,33 @@ drifts. For each line that sets a precondition, test it where you can:
   `ps -o lstart= -p $PPID` (`$PPID` is the running `claude` process). If it started **before** the
   putdown's timestamp, the user ran `/clear` but never relaunched, so the plugins, hooks, skills, or
   settings that changed are still the old ones. Flag it and say how: `/exit`, relaunch `claude`, `/pickup`.
+- **Plugin changes made from any folder since this process started** — run this whether or not the
+  putdown mentions a restart, because a plugin installed, updated, removed or toggled from another
+  folder's session never reaches this project's putdown:
+
+  ```bash
+  python3 - "$PPID" <<'EOF'
+  import json, os, subprocess, sys, time
+  ps = subprocess.run(['ps', '-o', 'lstart=', '-p', sys.argv[1]], capture_output=True, text=True).stdout.strip()
+  if not ps: sys.exit(print('restart check: no claude process found'))
+  start = time.mktime(time.strptime(ps, '%a %b %d %H:%M:%S %Y'))
+  h = os.path.expanduser('~/.claude')
+  def newer(p): f = os.path.join(h, p); return os.path.exists(f) and os.path.getmtime(f) > start
+  print('claude started', time.strftime('%Y-%m-%d %H:%M', time.localtime(start)))
+  print('installed_plugins.json changed since:', newer('plugins/installed_plugins.json'))
+  if newer('settings.json'):
+      on = sorted(k.split('@')[0] for k, v in json.load(open(os.path.join(h, 'settings.json'))).get('enabledPlugins', {}).items() if v)
+      print('settings.json changed since; enabledPlugins now:', ', '.join(on) or 'none')
+  EOF
+  ```
+
+  `installed_plugins.json changed since: True` → a plugin was installed, updated or removed after
+  launch and isn't loaded yet: ⚠️ line, relaunch. If `settings.json` changed, compare `enabledPlugins
+  now` with the plugin skills in your own skill list (the `<plugin>:` prefixes): a plugin enabled there
+  with no skills loaded, or loaded skills from a plugin no longer enabled, means a toggle is waiting —
+  ⚠️ line, relaunch. Plugins with no skills can't be compared this way; skip them. Ignore every other
+  `settings.json` change: hooks and env reload live (tested 2026-11-30 on 2.1.332), and so do skills in
+  `~/.claude/skills`. Relaunch = `/exit`, run `claude` again, `/pickup`.
 - **Dev servers or background processes listed as running** — check they still are (`lsof -i :<port>`,
   `pgrep -fl <name>`); a reboot or closed terminal kills them.
 - **Other manual steps** (log in, plug in a drive, run a `!` command) — check the ones a command can

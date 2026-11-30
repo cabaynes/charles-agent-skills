@@ -2,6 +2,20 @@
 
 All notable changes to this project will be documented here. Format roughly follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.11.13] — 2026-11-30
+
+### Changed
+
+- **pickup** checks for plugin changes made since the running `claude` process started, whether or not the putdown
+  mentions a restart: `~/.claude/plugins/installed_plugins.json` newer than the process means a plugin was installed,
+  updated or removed and isn't loaded yet; a newer `settings.json` is compared against the plugin skills actually
+  loaded, to catch a pending enable/disable. Either one adds a ⚠️ relaunch line. **Why:** a plugin change made from
+  one folder's session never reached another folder's putdown, so a long-running session in that folder did
+  `/clear` + `/pickup` and kept using a plugin that had been disabled. Other `settings.json` edits are ignored on
+  purpose: hooks and env vars reload live (tested on Claude Code 2.1.332), and so do skills.
+- **Codex:** unchanged (no plugin layer); the overlay drops the new check, and the build is byte-identical. Codex
+  test suite not re-run (still rate-limited, 429).
+
 ## [0.11.12] — 2026-11-25
 
 ### Changed

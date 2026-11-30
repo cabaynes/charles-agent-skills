@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented here. Format roughly follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.11.15] — 2026-11-30
+
+### Fixed
+
+- **workspace/fanout-memory.sh** removes a project's symlink to a universal that was deleted from the hub
+  (`− removed dead link …`). Only links pointing into the hub are touched; a project's own symlinks are left alone.
+- **workspace/fanout-memory.sh** reads a `hook:` or `pinned:` nested under `metadata:` when the note has no
+  top-level one; a top-level key still wins. **Why:** Claude Code's memory writer nests extra keys there, so two
+  of the maintainer's notes had hooks the script never saw and fell back to a cut-down description.
+- **workspace/fanout-memory.sh** refuses an unknown `-flag` (exit 2) instead of taking it as a project name and
+  creating a fake project folder. `workspace/test-fanout.sh`: 63 checks.
+
 ## [0.11.14] — 2026-11-30
 
 ### Fixed

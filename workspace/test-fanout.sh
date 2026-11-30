@@ -154,6 +154,25 @@ check "url link kept"                     grep -qF '(https://example.com/x.md)' 
 check "live project line still kept"      grep -qF -- '- [Garden plan](project_plan.md) — beds and seeds' "$G"
 check "drop is reported"                  bash -c "printf '%s' \"\$1\" | grep -qF 'dropped dead link: - [Never written](project_ghost.md)'" _ "$out"
 check "dead line gone from every index"   not grep -rqF '(feedback_gone.md)' "$HOME/.claude/projects"
+check "dangling hub symlink removed"      not test -L "$GARDEN/feedback_gone.md"
+check "symlink removal reported"          bash -c "printf '%s' \"\$1\" | grep -qF 'removed dead link feedback_gone.md'" _ "$out"
+ln -s "$TMP/nowhere.md" "$GARDEN/project_ext.md"   # a project's own dangling link outside the hub
+"$SCRIPT" garden >/dev/null || true
+check "own link outside the hub untouched" test -L "$GARDEN/project_ext.md"
+
+echo "16. a hook or pinned nested under metadata: is used when there is no top-level one"
+printf -- '---\nname: feedback-nested\ndescription: A long description that is not the hook\nmetadata:\n  type: feedback\n  hook: "Nested hook wins over description"\n  pinned: true\n---\n' > "$HUB/feedback_nested.md"
+"$SCRIPT" --all >/dev/null || true
+check "nested hook used"                  grep -qF -- '- [Nested hook wins over description](feedback_nested.md)' "$G"
+pin_ln=$(grep -n '(feedback_nested.md)' "$G" | cut -d: -f1); proj_ln=$(grep -n '^## This project' "$G" | cut -d: -f1)
+check "nested pinned puts it first"       test "$pin_ln" -lt "$proj_ln"
+printf -- '---\nname: feedback-nested\ndescription: d\nhook: "Top-level hook"\nmetadata:\n  hook: "Nested hook"\n---\n' > "$HUB/feedback_nested.md"
+"$SCRIPT" --all >/dev/null || true
+check "top-level hook wins"               grep -qF -- '- [Top-level hook](feedback_nested.md)' "$G"
+
+echo "17. an unknown flag is refused, not taken as a project name"
+check "unknown flag exits non-zero"       not "$SCRIPT" --bogus
+check "no fake project created"           not test -e "$HOME/.claude/projects/$SLUG---bogus"
 
 echo ""
 echo "$pass passed, $fail failed"

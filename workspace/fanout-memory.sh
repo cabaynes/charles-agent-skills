@@ -119,11 +119,15 @@ if [ "${#universal_files[@]}" -eq 0 ]; then
   exit 1
 fi
 
-# Read one frontmatter field (unquoted, \" unescaped)
+# Read one frontmatter field (unquoted, \" unescaped). hook and pinned fall back to an indented
+# copy under `metadata:` (Claude Code's memory writer nests extra keys there); top level wins.
 fm_field() {  # fm_field <file> <key>
-  local v
-  v="$(awk -v k="$2" 'NR==1 && $0!="---" {exit} NR>1 && $0=="---" {exit}
-       index($0, k": ")==1 {print substr($0, length(k)+3); exit}' "$1")"
+  local v nest=0
+  case "$2" in hook|pinned) nest=1 ;; esac
+  v="$(awk -v k="$2" -v nest="$nest" 'NR==1 && $0!="---" {exit} NR>1 && $0=="---" {exit}
+       index($0, k": ")==1 {top=substr($0, length(k)+3); found=1; exit}
+       nest && n=="" && match($0, "^[ \t]+" k ": ") {n=substr($0, RLENGTH+1)}
+       END {if (found) print top; else if (n!="") print n}' "$1")"
   v="${v%\"}"; v="${v#\"}"
   printf '%s' "${v//\\\"/\"}"
 }
@@ -270,6 +274,16 @@ fanout_one() {
     echo "    (symlinks already current)"
   fi
 
+  # A universal deleted from the hub leaves a dangling symlink here; remove it. Only links that
+  # point into the hub are touched — a project's own symlinks elsewhere are left alone.
+  local link
+  for link in "$project_memory"/*.md; do
+    [ -L "$link" ] && [ ! -e "$link" ] || continue
+    case "$(readlink "$link")" in
+      "$HUB_MEMORY"/*) rm -f "$link"; echo "    − removed dead link $(basename -- "$link")" ;;
+    esac
+  done
+
   rebuild_index "$project_memory" 0
 }
 
@@ -335,6 +349,11 @@ case "${1:-}" in
     size_advice
     echo ""
     echo "Done."
+    ;;
+  -*)
+    # An unknown flag would otherwise be taken as a project name and create a fake project.
+    echo "Unknown option: $1 (see --help)" >&2
+    exit 2
     ;;
   *)
     fanout_one "$1"

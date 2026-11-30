@@ -151,7 +151,7 @@ done
 # is that project's line, not a generated one.
 rebuild_index() {  # rebuild_index <memory dir> <is_hub 0|1>
   local memdir="$1" is_hub="$2" index="$1/MEMORY.md"
-  local managed="|" i filename line base own=() tmp link_re='[]][(]([^)]+[.]md)[)]'
+  local managed="|" i filename line base link own=() tmp link_re='[]][(]([^)]+[.]md)[)]'
   for i in "${!universal_files[@]}"; do
     filename="${universal_files[$i]}"
     if [ "$is_hub" = 1 ] || [ -L "$memdir/$filename" ]; then managed="$managed$filename|"; fi
@@ -159,9 +159,15 @@ rebuild_index() {  # rebuild_index <memory dir> <is_hub 0|1>
 
   if [ -f "$index" ]; then
     while IFS= read -r line || [ -n "$line" ]; do
-      base=""
-      if [[ "$line" =~ $link_re ]]; then base="$(basename -- "${BASH_REMATCH[1]}")"; fi
+      base="" link=""
+      if [[ "$line" =~ $link_re ]]; then link="${BASH_REMATCH[1]}"; base="$(basename -- "$link")"; fi
       if [ -n "$base" ] && [[ "$managed" == *"|$base|"* ]]; then continue; fi
+      # A line whose relative link points at nothing here (e.g. a universal deleted from the hub,
+      # leaving a dangling symlink) would otherwise be kept as a project line. -e follows
+      # symlinks; absolute paths and URLs point elsewhere and are left alone.
+      if [ -n "$link" ] && [[ "$link" != /* && "$link" != *://* ]] && [ ! -e "$memdir/$link" ]; then
+        echo "    − dropped dead link: $line"; continue
+      fi
       case "$line" in
         "# Memory index"*|"## Always first"*|"$H_PROJECT"|"## Shared notes"*|"- [$POINTER_TEXT]"*|"$OVERFLOW_TEXT"*|"(no project-specific notes yet"*) continue ;;
       esac

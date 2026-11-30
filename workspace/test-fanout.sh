@@ -85,7 +85,7 @@ check "stale line gone"         not grep -qF 'Keep answers brief](' "$IDX"
 check "one line per universal"  test "$(grep -c '(feedback_brief.md)' "$IDX")" = 1
 
 echo "10. project lines are kept verbatim and sit above the shared list"
-printf -- '- [Oven runs hot](project_oven.md) — bake 10 degrees lower\n' >> "$IDX"
+printf -- '- [Oven runs hot](project_oven.md) — bake 10 degrees lower\n' >> "$IDX"; touch "$RECIPES/project_oven.md"
 "$SCRIPT" recipes >/dev/null
 check "project line kept"       grep -qF -- '- [Oven runs hot](project_oven.md) — bake 10 degrees lower' "$IDX"
 proj_ln=$(grep -n 'project_oven.md' "$IDX" | cut -d: -f1)
@@ -112,7 +112,7 @@ check "second run changes nothing" not bash -c "'$SCRIPT' --all | grep -q 'rebui
 
 echo "13. --check reports sizes and flags an index over the limit"
 check "--check passes on small indexes" "$SCRIPT" --check
-for i in $(seq 1 190); do printf -- '- [Note %s](project_n%s.md) — %0150d\n' "$i" "$i" 0; done >> "$IDX"
+for i in $(seq 1 190); do printf -- '- [Note %s](project_n%s.md) — %0150d\n' "$i" "$i" 0; touch "$RECIPES/project_n$i.md"; done >> "$IDX"
 check "--check fails on a huge index"   not "$SCRIPT" --check recipes
 check "--check names the problem"       bash -c "'$SCRIPT' --check recipes | grep -q 'OVER LIMIT'"
 check "--all still finishes and warns"  bash -c "'$SCRIPT' --all | grep -q 'OVER LIMIT'"
@@ -125,7 +125,7 @@ for i in $(seq 1 160); do
 done
 GARDEN="$HOME/.claude/projects/$SLUG-garden/memory"
 "$SCRIPT" garden >/dev/null
-printf -- '- [Garden plan](project_plan.md) — beds and seeds\n' >> "$GARDEN/MEMORY.md"
+printf -- '- [Garden plan](project_plan.md) — beds and seeds\n' >> "$GARDEN/MEMORY.md"; touch "$GARDEN/project_plan.md"
 "$SCRIPT" --all >/dev/null || true
 check "index is at most 150 lines"        test "$(wc -l < "$GARDEN/MEMORY.md")" -le 150
 check "overflow line names the rest"      grep -q '^- …and [0-9][0-9]* older shared notes not listed here' "$GARDEN/MEMORY.md"
@@ -137,6 +137,23 @@ check "pinned note still listed"          grep -qF '(feedback_safety.md)' "$GARD
 check "overflow line not kept as a project line" test "$(grep -c '^- …and ' "$GARDEN/MEMORY.md")" = 1
 check "second run changes nothing"        not bash -c "'$SCRIPT' garden | grep -q 'rebuilt'"
 check "FANOUT_INDEX_LINES sets the budget" bash -c "FANOUT_INDEX_LINES=60 '$SCRIPT' garden >/dev/null; test \$(wc -l < '$GARDEN/MEMORY.md') -le 60"
+
+echo "15. a deleted universal's line is dropped, not kept as a project line"
+G="$GARDEN/MEMORY.md"
+printf -- '---\nname: feedback-gone\ndescription: Soon deleted\nhook: Doomed rule\nmetadata:\n  type: feedback\n---\n' > "$HUB/feedback_gone.md"
+touch -t 203001010000 "$HUB/feedback_gone.md"   # newest, so it survives the line budget
+"$SCRIPT" --all >/dev/null || true
+check "universal listed before delete"    grep -qF '(feedback_gone.md)' "$G"
+rm "$HUB/feedback_gone.md"                       # its symlink in each project now dangles
+printf -- '- [Never written](project_ghost.md) — no file\n- [Elsewhere](/abs/path/OTHER.md) — absolute\n- [Web](https://example.com/x.md) — url\n' >> "$G"
+out="$("$SCRIPT" --all 2>&1 || true)"
+check "dead universal line gone"          not grep -qF '(feedback_gone.md)' "$G"
+check "line for a missing file gone"      not grep -qF '(project_ghost.md)' "$G"
+check "absolute link kept"                grep -qF '(/abs/path/OTHER.md)' "$G"
+check "url link kept"                     grep -qF '(https://example.com/x.md)' "$G"
+check "live project line still kept"      grep -qF -- '- [Garden plan](project_plan.md) — beds and seeds' "$G"
+check "drop is reported"                  bash -c "printf '%s' \"\$1\" | grep -qF 'dropped dead link: - [Never written](project_ghost.md)'" _ "$out"
+check "dead line gone from every index"   not grep -rqF '(feedback_gone.md)' "$HOME/.claude/projects"
 
 echo ""
 echo "$pass passed, $fail failed"

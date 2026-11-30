@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented here. Format roughly follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.11.14] — 2026-11-30
+
+### Fixed
+
+- **workspace/fanout-memory.sh** drops a MEMORY.md line whose relative link points at a file that no longer
+  exists in that memory folder, and prints `− dropped dead link: …` for each. **Why:** when a universal note was
+  deleted from the hub, its line was no longer recognized as generated, so the rebuild kept it as one of the
+  project's own lines and moved the dead link into `## This project` in every index (seen on the maintainer's
+  machine: three deleted notes, ~22 indexes, stripped by hand). A dangling symlink counts as missing; absolute
+  paths (like the SHARED-NOTES.md pointer) and URLs are left alone. `workspace/test-fanout.sh` adds a test for it
+  (55 checks).
+
 ## [0.11.13] — 2026-11-30
 
 ### Changed

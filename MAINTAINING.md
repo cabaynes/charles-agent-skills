@@ -38,6 +38,9 @@ bash ~/CLAUDE/charles-agent-skills/scripts/snapshot.sh
 
 # 2. Review the diff
 cd ~/CLAUDE/charles-agent-skills && git diff
+#    The snapshot copies the WHOLE local file. If the diff shows local changes you aren't
+#    releasing yet (or undoes a public-only wording), restore the file with
+#    `git checkout -- <file>` and paste in only your hunk (done this way for 0.11.13).
 
 # 2b. Rebuild + test the Codex versions (see "Codex versions" below)
 python3 scripts/build-codex.py && python3 tests/codex/run_tests.py

@@ -26,7 +26,7 @@ All notable changes to this project will be documented here. Format roughly foll
   `/clear` + `/pickup` and kept using a plugin that had been disabled. Other `settings.json` edits are ignored on
   purpose: hooks and env vars reload live (tested on Claude Code 2.1.332), and so do skills.
 - **Codex:** unchanged (no plugin layer); the overlay drops the new check, and the build is byte-identical. Codex
-  test suite not re-run (still rate-limited, 429).
+  test suite re-run 2026-11-30 once the rate limit cleared: **42/42** (Codex CLI 0.160.0; covers 0.11.12 too).
 
 ## [0.11.12] — 2026-11-25
 
@@ -39,7 +39,7 @@ All notable changes to this project will be documented here. Format roughly foll
   session touched; facts that change outside any session (a server's cron, a cloud console setting) and
   contradictions between CLAUDE.md and its docs were found stale in four of the maintainer's projects at once.
   The user types `/doctor` — Claude can't invoke built-in commands.
-- **Codex:** putdown measures AGENTS.md the same way; there is no `/doctor` equivalent, so no audit line. Codex build clean; the Codex test re-run is pending (Codex usage limit reached on 2026-11-25).
+- **Codex:** putdown measures AGENTS.md the same way; there is no `/doctor` equivalent, so no audit line. Codex build clean; the Codex test re-run, delayed by the Codex usage limit, passed **42/42** on 2026-11-30 (see 0.11.13).
 
 ## [0.11.11] — 2026-11-25
 

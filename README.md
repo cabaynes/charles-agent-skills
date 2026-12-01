@@ -39,7 +39,7 @@ Names below use Claude Code's `/name`; in Codex, type `$name`.
 
 **The Session Continuity Loop** — one folder, one set: `openthreads`, `takenotes`, `putdown` and `pickup` go together, in the order you meet them in a session, and `lookback` reaches back into any earlier session whenever you need it. Docs: [claude/session-continuity/README.md](claude/session-continuity/README.md)
 
-Without this five-skill set, an agent's working memory resets with every fresh session. These five fill the memory gap between sessions and keep that memory healthy and complete, preventing duplicated mistakes and stale knowledge. Use openthreads and takenotes during a work session as you see fit, then end every session with a putdown. Start your next session with a pickup, and never repeat yourself again. When you need something from further back, ask lookback.
+Without this five-skill set, an agent's working memory resets with every fresh session. These five fill the memory gap between sessions and keep that memory healthy and complete, preventing duplicated mistakes and stale knowledge. Start every session with a pickup. Use openthreads, lookback and takenotes while you work, as you see fit, then end the session with a putdown, and never repeat yourself again.
 
 **`/openthreads`**
 - **What it does:** Keeps the project's living to-do list in one file: parked ideas, decisions waiting on you, work nobody has picked up yet. Finished items become a 60-day log of outcomes.
@@ -66,7 +66,7 @@ The split is by lifetime: a putdown is a note to your next session and goes stal
 **`/lookback`**
 - **What it does:** Finds what was asked, said or decided in an earlier session, in this project or any other, even months back. It reads the handoffs, notes and memory first, then searches past Claude Code and Codex conversations, and answers with quoted lines and where they came from.
 - **Why I built it:** The loop writes down what matters, but not everything. "Remember when I asked you to speed up the door alerts?" shouldn't depend on you recalling which project or which week.
-- **When to use it:** Any time you point back at earlier work in your own words. It isn't a step in the putdown-to-pickup cycle; it works from the past whenever you ask.
+- **When to use it:** Any time during a session that you point back at earlier work in your own words. Like openthreads and takenotes, you can use it as often as you need between a pickup and a putdown.
 - **Needs:** Python 3 (3.9 or newer; 3.14 reads compressed Codex sessions directly). For Claude Code, raise `cleanupPeriodDays` in `~/.claude/settings.json`: the default of 30 days deletes old conversations, and lookback can't search what's gone. Details in [claude/session-continuity/lookback/README.md](claude/session-continuity/lookback/README.md).
 
 **Stand-alone skills.** Three skills that work on their own, with no set to join. Pick whichever you like; each installs with one line (see Install below).

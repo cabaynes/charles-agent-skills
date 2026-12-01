@@ -151,10 +151,10 @@ Create ~/.claude/CLAUDE.md, my global Claude Code instructions that apply in eve
 
 ## Optional Terminal step: let claude.ai/code use the same skills
 
-Private repos can carry copies of the session skills at `.claude/skills/` so a web session can `/putdown` and `/pickup` too. `/newproject` seeds those copies automatically **if** a source folder exists. One Terminal line sets that up (this is a Terminal command, not a prompt):
+Private repos can carry copies of the session skills at `.claude/skills/` so a web session can `/putdown` and `/pickup` too. `/lookback` stays local-only: it searches conversation history saved on your own machine, which a web session doesn't have. `/newproject` seeds those copies automatically **if** a source folder exists. One Terminal line sets that up (this is a Terminal command, not a prompt):
 
 ```
-mkdir -p ~/CLAUDE/scripts/web-skills && cp -r ~/.claude/skills/{openthreads,takenotes,putdown,pickup,lookback} ~/CLAUDE/scripts/web-skills/ && ls ~/CLAUDE/scripts/web-skills
+mkdir -p ~/CLAUDE/scripts/web-skills && cp -r ~/.claude/skills/{openthreads,takenotes,putdown,pickup} ~/CLAUDE/scripts/web-skills/ && ls ~/CLAUDE/scripts/web-skills
 ```
 
 Do this before running `/newproject` for the first time if you want it from day one; projects created earlier can get the copies by hand later.

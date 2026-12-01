@@ -16,6 +16,7 @@ The release workflow. If you edited a local skill and want the change to show up
 | `claude/session-continuity/putdown/SKILL.md` | **canonical here** (hand-maintained fork: degrades gracefully without /takenotes) | Edit directly |
 | `claude/session-continuity/takenotes/SKILL.md` | **canonical here** (hand-maintained fork: detects the shared-memory symlink pattern instead of requiring it) | Edit directly |
 | `claude/session-continuity/openthreads/SKILL.md` | **canonical here** (hand-maintained fork: the local version's worked examples name private projects and a personal task manager; the public one keeps them generic and heads the "Work" section tool-neutrally) | Edit directly; `snapshot.sh` still sanitizes + residue-checks it |
+| `claude/session-continuity/lookback/SKILL.md` (+ `README.md`, `scripts/`) | **canonical here** (the local install at `~/.claude/skills/lookback` is a copy of this folder, minus `test_sessions.py`). `scripts/` is carried byte-for-byte into `codex/lookback/` by `build-codex.py`; `scripts/test_sessions.py` is the unit suite: `cd claude/session-continuity/lookback/scripts && python3 -m unittest test_sessions` | Edit directly |
 | `claude/session-continuity/pickup/SKILL.md` | `~/.claude/skills/pickup/SKILL.md` | `snapshot.sh` |
 | `claude/skill-dict/SKILL.md` | `~/.claude/skills/skill-dict/SKILL.md` | `snapshot.sh` |
 | `claude/skill-dict/references/*.md` | `~/.claude/skills/skill-dict/references/*.md` | `snapshot.sh` |
@@ -123,7 +124,7 @@ If you want to update the **local** (Charles-specific) version, edit `~/.claude/
 
 You authored a new skill at `~/.claude/skills/<new-name>/SKILL.md` and want it shipped.
 
-1. **Decide bundling**: standalone (like `/skill-dict`) or part of a set (like the four skills of the Session Continuity Loop)? If part of a set, the skills live in a shared parent folder under `claude/`, and every install command that names the set has to name the new member too (README, INSTALL, the bundle README, `workspace/README.md`, and the Codex install line).
+1. **Decide bundling**: standalone (like `/skill-dict`) or part of a set (like the five skills of the Session Continuity Loop)? If part of a set, the skills live in a shared parent folder under `claude/`, and every install command that names the set has to name the new member too (README, INSTALL, the bundle README, `workspace/README.md`, and the Codex install line).
 2. **Edit `scripts/snapshot.sh`**:
    - Add the new skill to the copy block at the top.
    - Add its `SKILL.md` (and any `references/*.md`) to the `SANITIZE_TARGETS` array.
@@ -180,7 +181,7 @@ You can spawn 4 parallel sub-agents (one per skill, one query batch each) to mak
 - **Snapshot pattern** = local-as-source, repo-as-snapshot. Lets you edit one place (your daily-use copies) and ship without manual copy-pasting. Sanitization runs as part of the snapshot so you can't accidentally publish `/Users/charles/...` paths.
 - **`/newproject` divergence** = the local version assumes Charles's `~/CLAUDE/` workspace + fan-out memory script; the public version reads `$WORKSPACE_DIR` and works without the helper. Maintaining both isn't free, but the alternatives are worse: either ship a Charles-specific skill nobody else can use, or make Charles's local workflow more complex.
 - **`workspace/fanout-memory.sh` divergence** = same reason as `/newproject`. The local helper hard-codes the maintainer's hub path; the public one derives the hub from `$WORKSPACE_DIR`. Behavior is otherwise identical, and `workspace/test-fanout.sh` pins that behavior (seed, fan-out, idempotent re-run, non-universal files left alone, tilde expansion). Any change to the local helper's behavior gets mirrored here by hand, then the test is re-run.
-- **Bundling `/openthreads` + `/takenotes` + `/putdown` + `/pickup` (the Session Continuity Loop) in `session-continuity/`** = they only work as a set: `/pickup` reads what `/putdown` writes, `/putdown` runs the other two, and `/openthreads` only earns its keep when `/putdown` reconciles its file and `/pickup` reads it. Structural enforcement prevents anyone (including future-you) from installing part of the feature.
+- **Bundling `/openthreads` + `/takenotes` + `/putdown` + `/pickup` + `/lookback` (the Session Continuity Loop) in `session-continuity/`** = they only work as a set: `/pickup` reads what `/putdown` writes, `/putdown` runs the other two, and `/openthreads` only earns its keep when `/putdown` reconciles its file and `/pickup` reads it. Structural enforcement prevents anyone (including future-you) from installing part of the feature.
 - **Eval gate on description changes** = trigger accuracy is the one quality metric that's easy to regress and hard to notice. Running the eval before pushing catches that automatically.
 
 ## Quick reference: the most common commands

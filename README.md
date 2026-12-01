@@ -67,6 +67,7 @@ The split is by lifetime: a putdown is a note to your next session and goes stal
 - **What it does:** Finds what was asked, said or decided in an earlier session, in this project or any other, even months back. It reads the handoffs, notes and memory first, then searches past Claude Code and Codex conversations, and answers with quoted lines and where they came from.
 - **Why I built it:** The loop writes down what matters, but not everything. "Remember when I asked you to speed up the door alerts?" shouldn't depend on you recalling which project or which week.
 - **When to use it:** Any time you point back at earlier work in your own words. It isn't a step in the putdown-to-pickup cycle; it works from the past whenever you ask.
+- **Needs:** Python 3 (3.9 or newer; 3.14 reads compressed Codex sessions directly). For Claude Code, raise `cleanupPeriodDays` in `~/.claude/settings.json`: the default of 30 days deletes old conversations, and lookback can't search what's gone. Details in [claude/session-continuity/lookback/README.md](claude/session-continuity/lookback/README.md).
 
 **Stand-alone skills.** Three skills that work on their own, with no set to join. Pick whichever you like; each installs with one line (see Install below).
 

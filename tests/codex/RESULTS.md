@@ -5,7 +5,7 @@ real `codex exec` in a throwaway `CODEX_HOME`, with git pushes going to a local 
 ChatGPT plan's Codex allowance (no API key). Earlier headline runs (0.10.0, 41/41, 2026-10-12;
 0.9.0, 30/30, 2026-09-29) are summarised under **Earlier runs**.
 
-## 1. End-to-end scenarios — 42/42
+## 1. End-to-end scenarios — 46/46
 
 `python3 tests/codex/run_tests.py` · raw results in [last-run.json](last-run.json)
 
@@ -18,6 +18,7 @@ ChatGPT plan's Codex allowance (no API key). Earlier headline runs (0.10.0, 41/4
 | pickup | 4/4 | Briefing repeats the "Must address" item; briefs an **Open threads** block naming the item openthreads parked; stops for confirmation (no edits, no commits) |
 | newproject | 5/5 | `AGENTS.md` stub, no `CLAUDE.md`, notes folder + index, git initialized |
 | skill-dict | 4/4 | Library created; installed skills catalogued; `show` prints an entry |
+| lookback | 4/4 | Planting run exits 0; runs lookback's `sessions.py` and finds the planted fact; answer cites the planted session (id or date); read-only: git tree and HEAD unchanged |
 
 The scenarios chain on purpose: openthreads parks two items in the test repo, putdown reconciles
 the list on the way out, and pickup must surface what is still open on the way back in.
@@ -95,15 +96,18 @@ Session Continuity Loop rather than on its own.
 
 ## Earlier runs
 
-- **2026-12-01 (lookback added), BLOCKED:** `lookback` built for Codex (overlay + carried
-  `scripts/sessions.py`); spec check **72/72**. A lone run of the `lookback` scenario passed 4/4 on the
-  ChatGPT plan before the quota ran out (an unscored observation, from the earlier, looser checks), and the full suite and the auto-fire measurement were not
-  completed: later runs failed with `exceeded retry limit, last status: 429 Too Many Requests`
-  (Codex usage limit), so nothing was scored. An interrupted auto-fire attempt showed 2 of its
-  first 2 prompts reading lookback's SKILL.md, and the other 3 hit the limit; that is not a result.
-  [last-run.json](last-run.json) stays at the 42/42 full run. To do: rerun
-  `python3 tests/codex/run_tests.py` (expect 46/46) and `python3 tests/codex/lookback_autofire.py`
-  after the limit resets, then record both here.
+- **2026-12-01 (0.12.0, lookback added):** `lookback` built for Codex (overlay + carried
+  `scripts/sessions.py`); spec check **72/72**. Full suite on Codex CLI `0.160.0`, ChatGPT plan:
+  **46/46** in one run (suite exit 0). The harness's 429 backoff retried `openthreads-list` (3 waits)
+  and `lookback` (2 waits); both recovered. [last-run.json](last-run.json) is this run (46 entries).
+  Auto-fire (`python3 tests/codex/lookback_autofire.py`): **5/5** prompts that never name the skill
+  made Codex read lookback's SKILL.md: "remember when I told you the staging bucket name? what was
+  it"; "what did I say the staging bucket was called, earlier?"; "go back to the conversation where I
+  gave you the bucket name for staging and tell me what it was"; "a while ago I mentioned a staging
+  bucket. find that and remind me of the name"; "find the session where we talked about the staging
+  bucket and quote what I said". Earlier attempts that night were blocked by 429s or the plan usage
+  limit and are unscored (attempt 6 reached 42/43 before the limit hit at skill-dict); the harness
+  gained the 429 backoff as a result.
 - **2026-11-01 (0.11.7), after shortening `grill-me`:** only its Codex text changed, so its
   scenario re-ran on the ChatGPT plan: **4/4**. [last-run.json](last-run.json) stays at the 42/42
   full run.

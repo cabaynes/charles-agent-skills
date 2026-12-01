@@ -3,7 +3,7 @@
 Eight skills that I've built that are fundamental to my agentic workflow. Built for both **[Claude Code](https://claude.com/claude-code)** and **[OpenAI Codex](https://developers.openai.com/codex)**. Both tools use the same open [Agent Skills](https://agentskills.io/specification) format, so every skill here ships in two versions: one per tool, built from a single source so they never drift apart.
 
 - **Claude Code:** evaluated against Anthropic's `writing-skills` + `skill-creator` rubric, with **100% trigger accuracy** on a 20-query precision/recall benchmark per skill.
-- **Codex:** every skill tested end to end through the real Codex CLI (**42/42** checks), plus a spec check and a behavior rubric.
+- **Codex:** every skill tested end to end through the real Codex CLI (**46/46** checks), plus a spec check and a behavior rubric.
 
 ![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)
 ![Trigger accuracy](https://img.shields.io/badge/trigger%20accuracy-100%25-brightgreen)
@@ -184,7 +184,7 @@ Full methodology, per-query verdicts, and revision rationale in [eval-results.md
 
 Before porting, Codex itself reviewed every skill read-only. Its findings shaped the Codex versions and surfaced five real bugs in the Claude versions, fixed in 0.8.2. Each Codex version then ran through the real Codex CLI in a throwaway environment:
 
-- **42/42 end-to-end checks.** For example: `putdown` makes exactly one commit and pushes, `pickup` repeats the handoff's "Must address" items word for word and briefs the open threads before it waits, `takenotes` stores a cross-project preference that a *later, separate* session follows, and `openthreads` adds, lists and closes items without ever rewriting the file or committing.
+- **46/46 end-to-end checks.** For example: `putdown` makes exactly one commit and pushes, `pickup` repeats the handoff's "Must address" items word for word and briefs the open threads before it waits, `takenotes` stores a cross-project preference that a *later, separate* session follows, and `openthreads` adds, lists and closes items without ever rewriting the file or committing.
 - **63/63 spec checks** against the Agent Skills specification. The last miss, `skill-dict`'s description lacking a when-not-to-use clause, was fixed in 0.11.6 after the trigger eval was re-run on the new wording.
 - **A behavior rubric** grading each skill's output against the skill's own rules.
 

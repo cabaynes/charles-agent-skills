@@ -21,16 +21,16 @@ All notable changes to this project will be documented here. Format roughly foll
 
 - **build-codex.py** carries a skill's `scripts/` folder into the Codex build.
 - **tests/codex/run_tests.py** gains a lookback scenario, an ephemeral flag, and anchored 429 (usage limit) detection,
-  so a rate-limit message in a skill's own output isn't mistaken for the run being blocked.
+  so a rate-limit message in a skill's own output isn't mistaken for the run being blocked, and a 429 backoff that
+  waits and retries a rate-limited scenario instead of giving up.
 - **tests/codex/lookback_autofire.py** measures whether lookback fires on its own from plain phrasing.
 - Docs and install lines now list five loop skills instead of four: `README.md`, `INSTALL.md`,
   `claude/session-continuity/README.md`, `workspace/README.md`, `tests/install-oneliners.sh`.
 
-### Pending
+### Tested
 
-- The Codex end-to-end suite and the Codex auto-fire measurement for lookback are waiting on a rerun: Codex returned
-  429 (usage limit) during this release. The 42/42 figure covers the original four loop skills and the three
-  stand-alone skills only.
+- **Codex end-to-end suite: 46/46** on Codex CLI 0.160.0 (ChatGPT plan), including lookback's four checks.
+- **Codex auto-fire: 5/5.** All five prompts that never name lookback made Codex read its SKILL.md.
 
 ## [0.11.15] — 2026-11-30
 

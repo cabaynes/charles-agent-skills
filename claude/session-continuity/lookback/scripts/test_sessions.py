@@ -478,6 +478,7 @@ class CommandTests(unittest.TestCase):
         self.addCleanup(patcher.stop)
         for name in ("CLAUDE_CODE_SESSION_ID", "CODEX_THREAD_ID", "CODEX_SESSION_ID"):
             os.environ.pop(name, None)
+        self.set_tz("UTC")
 
     def set_tz(self, name):
         old = os.environ.get("TZ")
@@ -695,6 +696,50 @@ class CommandTests(unittest.TestCase):
             self.assertEqual(code, 0, p)
         self.assertEqual(sorted(p for p in printed if p.startswith("01a2309b")),
                          ["01a2309b-0001", "01a2309b-0002"])
+
+    def test_cli_project_name_path_and_bad_args(self):
+        self.add("p1", [("you", "needle", "2026-01-01T10:00:00Z")], cwd="/x/Alpha")
+        self.add("p2", [("you", "needle", "2026-01-02T10:00:00Z")], cwd="/y/beta")
+        out = self.run_cli("search", "needle", "--project", "ALPHA")[1]
+        self.assertEqual([l.split(" · ")[3] for l in out.splitlines()], ["p1"])
+        out = self.run_cli("search", "needle", "--project", "/y/beta/")[1]
+        self.assertEqual([l.split(" · ")[3] for l in out.splitlines()], ["p2"])
+        for bad in (["--since", "2026-1-5"], ["--until", "yesterday"], ["--limit", "0"]):
+            self.assertEqual(self.run_cli("search", "needle", *bad)[0], 2, bad)
+
+    def test_show_only_parses_matching_sessions(self):
+        self.add("aaa111", [("you", "one", "2026-01-01T10:00:00Z")])
+        self.add("bbb222", [("you", "two", "2026-01-01T10:00:00Z")])
+        fake_codex_rollout(self.home, "ccc333", items=[cx_msg("user", "three")])
+        parsed = []
+        real_c, real_x = sessions.read_claude, sessions.read_codex_rollout
+        sessions.read_claude = lambda p: parsed.append(Path(p).stem) or real_c(p)
+        sessions.read_codex_rollout = lambda p: parsed.append("codex") or real_x(p)
+        try:
+            self.assertEqual(self.run_cli("show", "bbb", "--around", "1")[0], 0)
+        finally:
+            sessions.read_claude, sessions.read_codex_rollout = real_c, real_x
+        self.assertEqual(parsed, ["bbb222"])
+
+    def test_search_reads_history_once(self):
+        self.add("a", [("you", "needle", "2026-01-01T10:00:00Z")], cwd="/x/p")
+        calls = []
+        real = sessions.claude_sessions
+        sessions.claude_sessions = lambda *a, **k: calls.append(1) or real(*a, **k)
+        try:
+            self.assertEqual(self.run_cli("search", "needle")[0], 0)
+        finally:
+            sessions.claude_sessions = real
+        self.assertEqual(len(calls), 1)
+
+    def test_project_key_resolves_symlinks(self):
+        real = Path(self.tmp.name) / "Real"
+        real.mkdir()
+        link = Path(self.tmp.name) / "link"
+        link.symlink_to(real)
+        self.assertEqual(sessions.project_key(str(link)), sessions.project_key(str(real)))
+        self.add("s1", [("you", "needle", "2026-01-01T10:00:00Z")], cwd=str(link))
+        self.assertEqual(len(self.search(["needle"], sessions.project_key(str(real)))[0]), 1)
 
     def test_cli_default_sections(self):
         cwd = os.getcwd()

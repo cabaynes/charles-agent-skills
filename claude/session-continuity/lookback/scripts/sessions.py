@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import functools
 import hashlib
 import json
 import os
@@ -141,8 +142,10 @@ def read_claude(path: Path) -> Session:
     return session
 
 
-def claude_sessions(root: Path, cache_dir: Path | None) -> Iterator[Session]:
-    """Yield every top-level session under root/<project>/*.jsonl (never subagents/)."""
+def claude_sessions(root: Path, cache_dir: Path | None,
+                    id_prefix: str = "") -> Iterator[Session]:
+    """Yield every top-level session under root/<project>/*.jsonl (never subagents/);
+    with id_prefix, only those whose id starts with it (the rest are not parsed)."""
     root = Path(root)
     if not root.exists():
         return
@@ -153,6 +156,8 @@ def claude_sessions(root: Path, cache_dir: Path | None) -> Iterator[Session]:
         return
     folder = root_cache_dir(cache_dir, "claude", root)
     for path in files:
+        if not path.stem.startswith(id_prefix):
+            continue
         try:
             yield cached(path.stem, path.stat().st_mtime, lambda p=path: read_claude(p), folder)
         except OSError:
@@ -299,8 +304,9 @@ def read_codex_db_thread(home: Path, thread_id: str, info=_LOAD) -> Session:
     return session
 
 
-def codex_sessions(home: Path, cache_dir: Path | None) -> Iterator[Session]:
-    """Yield one Session per Codex thread: from its rollout file when readable, else the database."""
+def codex_sessions(home: Path, cache_dir: Path | None, id_prefix: str = "") -> Iterator[Session]:
+    """Yield one Session per Codex thread: from its rollout file when readable, else the database.
+    With id_prefix, only threads whose id starts with it are parsed."""
     home = Path(home)
     if not home.is_dir():
         return
@@ -309,6 +315,8 @@ def codex_sessions(home: Path, cache_dir: Path | None) -> Iterator[Session]:
     skipped = set()  # thread ids whose file couldn't be read
     for path in _codex_files(home):
         tid = _rollout_id(path)
+        if not tid.startswith(id_prefix):
+            continue
         try:
             session = cached(tid, path.stat().st_mtime, lambda p=path: read_codex_rollout(p), folder)
         except Exception:  # unreadable file, no zstd, corrupt archive
@@ -325,7 +333,8 @@ def codex_sessions(home: Path, cache_dir: Path | None) -> Iterator[Session]:
         if threads and tid in threads:
             session["archived"] = threads[tid][2]
     wanted = [t for t in sorted(skipped) if t not in found]
-    wanted += [t for t in sorted(threads or {}) if t not in found and t not in skipped]
+    wanted += [t for t in sorted(threads or {}) if t not in found and t not in skipped
+               and t.startswith(id_prefix)]
     for session in found.values():
         yield session
     if not found and not wanted and not skipped:
@@ -354,9 +363,12 @@ def _strip_worktree(cwd: str) -> str:
     return _WORKTREE_TAIL.sub("", cwd).rstrip("/")
 
 
+@functools.lru_cache(maxsize=None)
 def project_key(cwd: str) -> str:
-    """cwd without a /.claude|.codex/worktrees/<name> tail or trailing /, lowercased."""
-    return _strip_worktree(cwd).lower()
+    """cwd without a /.claude|.codex/worktrees/<name> tail or trailing /, symlinks resolved
+    (so /tmp and /private/tmp agree), lowercased. "" stays ""."""
+    base = _strip_worktree(cwd)
+    return os.path.realpath(base).lower() if base else ""
 
 
 def _git_root(cwd: str) -> str | None:
@@ -410,15 +422,17 @@ def _running_ids() -> dict:
             "codex": {env.get("CODEX_THREAD_ID"), env.get("CODEX_SESSION_ID")} - {None, ""}}
 
 
-def all_sessions(include_scripted: bool) -> Iterator[Session]:
+def all_sessions(include_scripted: bool, id_prefix: str = "") -> Iterator[Session]:
     """Every Claude and Codex session, minus the running one (and scripted runs by default).
+    id_prefix: parse only sessions whose id starts with it.
     History roots come from LOOKBACK_CLAUDE_DIR, CODEX_HOME and LOOKBACK_CACHE_DIR."""
     env = os.environ
     cache = Path(env.get("LOOKBACK_CACHE_DIR") or Path.home() / ".cache" / "lookback")
     claude = Path(env.get("LOOKBACK_CLAUDE_DIR") or Path.home() / ".claude" / "projects")
     codex = Path(env.get("CODEX_HOME") or Path.home() / ".codex")
     running = _running_ids()
-    for source in (claude_sessions(claude, cache), codex_sessions(codex, cache)):
+    for source in (claude_sessions(claude, cache, id_prefix),
+                   codex_sessions(codex, cache, id_prefix)):
         for s in source:
             if s["id"] in running[s["tool"]] or (s["scripted"] and not include_scripted):
                 continue
@@ -437,14 +451,17 @@ def _excerpt(text: str, terms: list) -> str:
 
 
 def search(terms, scope: str, since, until, limit: int, include_scripted: bool,
-           exclude: str | None = None) -> tuple:
+           exclude: str | None = None, sessions=None) -> tuple:
     """Messages containing ALL terms (literal, case-insensitive), best first: score (total
     occurrences) desc, then newest. When none has all terms, any-term matches are returned and
     the bool is True. scope: "all", a project key or a bare project name; exclude: a project key
-    to leave out (the CLI's "other projects"). since/until: inclusive local YYYY-MM-DD."""
+    to leave out (the CLI's "other projects"). since/until: inclusive local YYYY-MM-DD.
+    sessions: an already loaded list from all_sessions(True), to avoid re-reading history."""
     terms = [t.lower() for t in terms if t]
     every, anyterm = [], []
-    for s in all_sessions(include_scripted):
+    for s in (all_sessions(True) if sessions is None else sessions):
+        if s["scripted"] and not include_scripted:
+            continue
         key = project_key(s["cwd"])
         if not _in_scope(key, scope) or (exclude and _in_scope(key, exclude)):
             continue
@@ -457,16 +474,16 @@ def search(terms, scope: str, since, until, limit: int, include_scripted: bool,
             dt = _local(m["ts"])
             if dt is None or (since and _date(dt) < since) or (until and _date(dt) > until):
                 continue
-            hit = (sum(counts), dt.timestamp(),
-                   {"date": _date(dt), "tool": s["tool"], "project": project, "id": s["id"],
-                    "who": m["who"], "n": m["n"], "excerpt": _excerpt(m["text"], terms),
-                    "score": sum(counts)})
+            hit = (sum(counts), dt.timestamp(), _date(dt), s["tool"], project, s["id"],
+                   m["who"], m["n"], m["text"])
             anyterm.append(hit)
             if all(counts):
                 every.append(hit)
     pool = every or anyterm
     pool.sort(key=lambda h: (h[0], h[1]), reverse=True)
-    return [h[2] for h in pool[:limit]], not every and bool(anyterm)
+    top = [{"date": h[2], "tool": h[3], "project": h[4], "id": h[5], "who": h[6], "n": h[7],
+            "excerpt": _excerpt(h[8], terms), "score": h[0]} for h in pool[:limit]]
+    return top, not every and bool(anyterm)
 
 
 class PrefixError(Exception):
@@ -480,7 +497,7 @@ class PrefixError(Exception):
 def show(prefix: str, around: int, before: int, after: int) -> list:
     """Messages around..before/after of the one session whose id starts with prefix (scripted
     sessions included). Raises PrefixError when zero or several sessions match."""
-    found = [s for s in all_sessions(True) if s["id"].startswith(prefix)]
+    found = [s for s in all_sessions(True, prefix) if s["id"].startswith(prefix)]
     exact = [s for s in found if s["id"] == prefix]
     found = exact or found
     if len(found) != 1:
@@ -526,10 +543,18 @@ SHOW_CAP = 1500
 
 def _day(value: str) -> str:
     try:
+        if not re.fullmatch(r"\d{4}-\d\d-\d\d", value):
+            raise ValueError
         datetime.strptime(value, "%Y-%m-%d")
     except ValueError:
         raise argparse.ArgumentTypeError("%r is not a YYYY-MM-DD date" % value)
     return value
+
+
+def _positive(value: str) -> int:
+    if not value.isdigit() or int(value) < 1:
+        raise argparse.ArgumentTypeError("%r is not a whole number of 1 or more" % value)
+    return int(value)
 
 
 def short_ids(wanted, ids, minimum: int = 8) -> dict:
@@ -553,7 +578,9 @@ def _print_hits(hits: list, fallback: bool, short: dict) -> None:
 
 
 def _cmd_search(a) -> int:
-    run = lambda scope, **kw: search(a.terms, scope, a.since, a.until, a.limit, a.include_scripted, **kw)
+    loaded = list(all_sessions(True))  # history is read once per command
+    run = lambda scope, **kw: search(a.terms, scope, a.since, a.until, a.limit,
+                                     a.include_scripted, sessions=loaded, **kw)
     if a.project is None:
         key = current_key(os.getcwd())
         results = [run(key), run("all", exclude=key)]
@@ -563,7 +590,7 @@ def _cmd_search(a) -> int:
                        project_key(name) if "/" in name else name.lower())]
     # unique among every session `show` can resolve (computed once per run)
     wanted = {h["id"] for hits, _ in results for h in hits}
-    short = short_ids(wanted, [s["id"] for s in all_sessions(True)]) if wanted else {}
+    short = short_ids(wanted, [s["id"] for s in loaded]) if wanted else {}
     if a.project is None:
         print("== this project ==")
     _print_hits(*results[0], short)
@@ -616,7 +643,7 @@ def main(argv=None) -> int:
     p.add_argument("--project", help="all, or a project folder name (or path)")
     p.add_argument("--since", type=_day, metavar="YYYY-MM-DD")
     p.add_argument("--until", type=_day, metavar="YYYY-MM-DD")
-    p.add_argument("--limit", type=int, default=10)
+    p.add_argument("--limit", type=_positive, default=10)
     p.add_argument("--include-scripted", action="store_true")
     p.set_defaults(run=_cmd_search)
     p = sub.add_parser("show", help="print messages around message N of a session")
@@ -629,7 +656,14 @@ def main(argv=None) -> int:
         run=_cmd_projects)
     sub.add_parser("oldest", help="oldest message date per tool").set_defaults(run=_cmd_oldest)
     args = parser.parse_args(argv)
-    return args.run(args) or 0
+    try:
+        return args.run(args) or 0
+    except BrokenPipeError:  # e.g. piped into head: stop quietly
+        try:
+            os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        except (OSError, ValueError, AttributeError):
+            pass
+        return 0
 
 
 if __name__ == "__main__":

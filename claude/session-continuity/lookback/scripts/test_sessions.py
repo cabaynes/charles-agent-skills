@@ -189,6 +189,228 @@ class CacheTests(unittest.TestCase):
         out = list(sessions.claude_sessions(root, ro / "inner"))
         self.assertEqual(len(out[0]["msgs"]), 1)
 
+def cx_msg(role, text, ts="2026-11-12T10:00:00.000Z"):
+    kind = "output_text" if role == "assistant" else "input_text"
+    return {"timestamp": ts, "type": "response_item",
+            "payload": {"type": "message", "role": role, "content": [{"type": kind, "text": text}]}}
+
+
+def fake_codex_rollout(home, tid, cwd="/work/proj", source="vscode", items=(), compress=False,
+                       folder="sessions", raw_tail=""):
+    d = Path(home) / folder / "2026" / "11" / "12"
+    d.mkdir(parents=True, exist_ok=True)
+    meta = {"timestamp": "2026-11-12T09:59:00.000Z", "type": "session_meta",
+            "payload": {"id": tid, "cwd": cwd, "source": source}}
+    body = "\n".join(json.dumps(r) for r in [meta] + list(items)) + "\n" + raw_tail
+    name = "rollout-2026-11-12T10-00-00-%s.jsonl" % tid
+    if compress:
+        import compression.zstd as z
+        path = d / (name + ".zst")
+        path.write_bytes(z.compress(body.encode()))
+    else:
+        path = d / name
+        path.write_text(body)
+    return path
+
+
+def fake_codex_db(home, threads, items, wal=False):
+    """threads: [(id, cwd, source, archived)]; items: [(thread_id, item_dict, created_at_ms)].
+    Returns the open writer connections (caller closes them)."""
+    import sqlite3
+    home = Path(home)
+    home.mkdir(parents=True, exist_ok=True)
+    st = sqlite3.connect(home / "state_5.sqlite")
+    th = sqlite3.connect(home / "thread_history_1.sqlite")
+    if wal:
+        st.execute("PRAGMA journal_mode=WAL")
+        th.execute("PRAGMA journal_mode=WAL")
+    st.execute("CREATE TABLE threads (id TEXT PRIMARY KEY, rollout_path TEXT NOT NULL DEFAULT '',"
+               " source TEXT NOT NULL, cwd TEXT NOT NULL, archived INTEGER NOT NULL DEFAULT 0)")
+    th.execute("CREATE TABLE thread_items (thread_id TEXT NOT NULL, turn_id TEXT NOT NULL,"
+               " item_id TEXT NOT NULL, rollout_ordinal INTEGER NOT NULL,"
+               " created_at_ms INTEGER NOT NULL, item_json TEXT NOT NULL,"
+               " PRIMARY KEY (thread_id, turn_id, item_id))")
+    for tid, cwd, source, archived in threads:
+        st.execute("INSERT INTO threads (id, source, cwd, archived) VALUES (?,?,?,?)",
+                   (tid, source, cwd, archived))
+    for i, (tid, item, ms) in enumerate(items):
+        th.execute("INSERT INTO thread_items VALUES (?,?,?,?,?,?)",
+                   (tid, "t1", "i%d" % i, i, ms, json.dumps(item)))
+    st.commit()
+    th.commit()
+    return st, th
+
+
+def db_user(text):
+    return {"type": "userMessage", "id": "u", "content": [{"type": "text", "text": text,
+                                                           "text_elements": []}]}
+
+
+def db_agent(text):
+    return {"type": "agentMessage", "id": "a", "text": text}
+
+
+class CodexReaderTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.home = Path(self.tmp.name) / "codex"
+        self.addCleanup(self.tmp.cleanup)
+
+    def all_sessions(self):
+        return list(sessions.codex_sessions(self.home, None))
+
+    def test_codex_rollout_roles(self):
+        p = fake_codex_rollout(self.home, "abc", items=[
+            cx_msg("developer", "rules"), cx_msg("user", "question", "2026-11-12T10:00:01Z"),
+            cx_msg("assistant", "reply", "2026-11-12T10:00:02Z")])
+        s = sessions.read_codex_rollout(p)
+        self.assertEqual([(m["n"], m["who"], m["text"]) for m in s["msgs"]],
+                         [(1, "you", "question"), (2, "agent", "reply")])
+        self.assertEqual(s["msgs"][0]["ts"], "2026-11-12T10:00:01Z")
+        self.assertEqual((s["tool"], s["id"], s["cwd"], s["archived"], s["scripted"]),
+                         ("codex", "abc", "/work/proj", False, False))
+
+    def test_codex_injected_context_skipped(self):
+        p = fake_codex_rollout(self.home, "abc", items=[
+            cx_msg("user", "<environment_context>cwd</environment_context>"),
+            cx_msg("user", "<app-context>x</app-context>"),
+            cx_msg("user", "  # AGENTS.md instructions for /x\nbe nice"),
+            cx_msg("user", "<plugins>x</plugins>")])
+        self.assertEqual(sessions.read_codex_rollout(p)["msgs"], [])
+
+    def test_codex_exec_is_scripted(self):
+        p = fake_codex_rollout(self.home, "abc", source="exec", items=[cx_msg("user", "hi")])
+        self.assertTrue(sessions.read_codex_rollout(p)["scripted"])
+
+    def test_codex_id_from_filename_when_meta_lacks_it(self):
+        p = fake_codex_rollout(self.home, "abc-123", items=[cx_msg("user", "hi")])
+        lines = p.read_text().splitlines()
+        meta = json.loads(lines[0])
+        del meta["payload"]["id"]
+        p.write_text("\n".join([json.dumps(meta)] + lines[1:]) + "\n")
+        self.assertEqual(sessions.read_codex_rollout(p)["id"], "abc-123")
+
+    def test_codex_compacted_record_is_summary(self):
+        rec = {"timestamp": "t", "type": "compacted",
+               "payload": {"message": "earlier work", "replacement_history": []}}
+        empty = {"timestamp": "t", "type": "compacted", "payload": {"message": ""}}
+        p = fake_codex_rollout(self.home, "abc", items=[empty, rec])
+        self.assertEqual([(m["who"], m["text"]) for m in sessions.read_codex_rollout(p)["msgs"]],
+                         [("summary", "earlier work")])
+
+    @unittest.skipIf(sessions.zstd is None, "compression.zstd needs Python 3.14")
+    def test_codex_zst_read_when_available(self):
+        items = [cx_msg("user", "q"), cx_msg("assistant", "a")]
+        plain = sessions.read_codex_rollout(fake_codex_rollout(self.home, "p1", items=items))
+        comp = sessions.read_codex_rollout(
+            fake_codex_rollout(self.home, "p1", items=items, compress=True))
+        self.assertEqual(plain["msgs"], comp["msgs"])
+        self.assertEqual(len(plain["msgs"]), 2)
+
+    def test_codex_truncated_last_line(self):
+        p = fake_codex_rollout(self.home, "abc", items=[cx_msg("user", "whole")],
+                               raw_tail='{"timestamp": "t", "type": "response_item", "pay')
+        self.assertEqual([m["text"] for m in sessions.read_codex_rollout(p)["msgs"]], ["whole"])
+
+    def test_codex_db_fallback(self):
+        if sessions.zstd is None:
+            self.skipTest("needs compression.zstd to write the .zst file")
+        fake_codex_rollout(self.home, "t1", items=[cx_msg("user", "FILE")], compress=True)
+        conns = fake_codex_db(self.home, [("t1", "/db/cwd", "exec", 1)], [
+            ("t1", db_user("asked"), 1760000000000), ("t1", db_agent("answered"), 1760000001000),
+            ("t1", {"type": "contextCompaction", "id": "c"}, 1760000002000),
+            ("t1", {"type": "commandExecution", "id": "x"}, 1760000003000)])
+        self.addCleanup(lambda: [c.close() for c in conns])
+        saved, sessions.zstd = sessions.zstd, None
+        try:
+            out = self.all_sessions()
+        finally:
+            sessions.zstd = saved
+        self.assertEqual(len(out), 1)
+        s = out[0]
+        self.assertEqual([(m["who"], m["text"]) for m in s["msgs"]],
+                         [("you", "asked"), ("agent", "answered"),
+                          ("summary", "[context compacted]")])
+        self.assertEqual((s["cwd"], s["scripted"], s["archived"]), ("/db/cwd", True, True))
+        self.assertRegex(s["msgs"][0]["ts"], r"^2025-10-\d\dT\d\d:\d\d:\d\d")
+
+    def test_codex_db_only_thread_without_file(self):
+        conns = fake_codex_db(self.home, [("t9", "/c", "vscode", 0)],
+                              [("t9", db_user("hi"), 1760000000000)])
+        self.addCleanup(lambda: [c.close() for c in conns])
+        out = self.all_sessions()
+        self.assertEqual([(s["id"], len(s["msgs"])) for s in out], [("t9", 1)])
+
+    def test_codex_merge_prefers_file(self):
+        fake_codex_rollout(self.home, "t1", cwd="/file/cwd", items=[cx_msg("user", "from file")])
+        conns = fake_codex_db(self.home, [("t1", "/db/cwd", "vscode", 1)],
+                              [("t1", db_user("from db"), 1760000000000)])
+        self.addCleanup(lambda: [c.close() for c in conns])
+        out = self.all_sessions()
+        self.assertEqual(len(out), 1)
+        self.assertEqual([m["text"] for m in out[0]["msgs"]], ["from file"])
+        self.assertEqual(out[0]["cwd"], "/file/cwd")
+        self.assertTrue(out[0]["archived"])
+
+    def test_codex_db_sees_wal(self):
+        conns = fake_codex_db(self.home, [("old", "/c", "vscode", 0)], [], wal=True)
+        self.addCleanup(lambda: [c.close() for c in conns])
+        st, th = conns
+        st.execute("INSERT INTO threads (id, source, cwd, archived) VALUES ('newest','vscode','/c',0)")
+        th.execute("INSERT INTO thread_items VALUES ('newest','t','i',0,1760000000000,?)",
+                   (json.dumps(db_user("fresh")),))
+        st.commit()
+        th.commit()
+        self.assertTrue((self.home / "state_5.sqlite-wal").exists())
+        ids = {s["id"]: s for s in self.all_sessions()}
+        self.assertEqual([m["text"] for m in ids["newest"]["msgs"]], ["fresh"])
+
+    def test_codex_archived_sessions_folder(self):
+        fake_codex_rollout(self.home, "arch", items=[cx_msg("user", "old")],
+                           folder="archived_sessions")
+        self.assertEqual([s["id"] for s in self.all_sessions()], ["arch"])
+
+    def test_codex_unreadable_history_warns(self):
+        import io
+        import contextlib
+        self.home.mkdir()
+        (self.home / "state_5.sqlite").write_bytes(b"this is not a database" * 100)
+        (self.home / "thread_history_1.sqlite").write_bytes(b"neither is this" * 100)
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            out = self.all_sessions()
+        self.assertEqual(out, [])
+        lines = err.getvalue().splitlines()
+        self.assertEqual(len(lines), 1)
+        self.assertRegex(lines[0], r"^lookback: couldn't read codex history at .* \(format changed\?\)$")
+
+    def test_codex_corrupt_db_silent_when_files_readable(self):
+        import io
+        import contextlib
+        fake_codex_rollout(self.home, "t1", items=[cx_msg("user", "hi")])
+        (self.home / "state_5.sqlite").write_bytes(b"garbage" * 100)
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            out = self.all_sessions()
+        self.assertEqual(len(out), 1)
+        self.assertEqual(err.getvalue(), "")
+
+    def test_codex_missing_home_is_silent(self):
+        import io
+        import contextlib
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            self.assertEqual(self.all_sessions(), [])
+        self.assertEqual(err.getvalue(), "")
+
+    def test_codex_cache_keyed_by_thread_id(self):
+        fake_codex_rollout(self.home, "t1", items=[cx_msg("user", "hi")])
+        cache = Path(self.tmp.name) / "c"
+        list(sessions.codex_sessions(self.home, cache))
+        sub = list(cache.iterdir())
+        self.assertRegex(sub[0].name, r"^codex-[0-9a-f]{8}$")
+        self.assertTrue((sub[0] / "t1.jsonl").exists())
+
 
 if __name__ == "__main__":
     unittest.main()

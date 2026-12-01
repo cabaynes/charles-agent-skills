@@ -4,10 +4,19 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
+import sqlite3
 import sys
 import tempfile
+from contextlib import closing
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable, Iterator
+
+try:
+    from compression import zstd  # Python 3.14+; None elsewhere (tests patch this)
+except ImportError:
+    zstd = None
 
 Session = dict
 Msg = dict
@@ -146,3 +155,182 @@ def claude_sessions(root: Path, cache_dir: Path | None) -> Iterator[Session]:
             yield cached(path.stem, path.stat().st_mtime, lambda p=path: read_claude(p), folder)
         except OSError:
             continue
+
+
+# ---- Codex ----
+
+CODEX_SKIP_PREFIXES = ("<", "# AGENTS.md instructions")
+_ROLLOUT_ID = re.compile(r"^rollout-\d{4}-\d\d-\d\dT\d\d-\d\d-\d\d-(.+?)\.jsonl(\.zst)?$")
+
+
+def _rollout_id(path: Path) -> str:
+    m = _ROLLOUT_ID.match(Path(path).name)
+    return m.group(1) if m else Path(path).name.split(".")[0]
+
+
+def _codex_files(home: Path) -> list:
+    out = []
+    for folder in ("sessions", "archived_sessions"):
+        base = Path(home) / folder
+        if base.is_dir():
+            out.extend(base.glob("**/rollout-*.jsonl"))
+            out.extend(base.glob("**/rollout-*.jsonl.zst"))
+    return sorted(out)
+
+
+def _open_rollout(path: Path):
+    if str(path).endswith(".zst"):
+        if zstd is None:
+            raise OSError("compression.zstd is not available")
+        return zstd.open(path, "rt", encoding="utf-8", errors="replace")
+    return open(path, encoding="utf-8", errors="replace")
+
+
+def _codex_msg(session: Session, ts: str, who: str, text: str) -> None:
+    if not text.strip():
+        return
+    if who == "you" and text.lstrip().startswith(CODEX_SKIP_PREFIXES):
+        return
+    session["msgs"].append({"n": len(session["msgs"]) + 1, "ts": ts, "who": who, "text": text})
+
+
+def _parts_text(parts, kinds) -> str:
+    if not isinstance(parts, list):
+        return ""
+    return "\n".join(p["text"] for p in parts if isinstance(p, dict)
+                     and p.get("type") in kinds and isinstance(p.get("text"), str))
+
+
+def read_codex_rollout(path: Path) -> Session:
+    """Parse one Codex rollout (.jsonl or .jsonl.zst). Bad lines are skipped.
+    Raises OSError (or a decompression error) if the file can't be read."""
+    session = {"tool": "codex", "id": _rollout_id(path), "cwd": "", "scripted": False,
+               "archived": False, "msgs": []}
+    with _open_rollout(path) as f:
+        for line in f:
+            try:
+                rec = json.loads(line)
+            except ValueError:
+                continue
+            payload = rec.get("payload") if isinstance(rec, dict) else None
+            if not isinstance(payload, dict):
+                continue
+            ts = rec.get("timestamp", "")
+            kind = rec.get("type")
+            if kind == "session_meta":
+                if isinstance(payload.get("id"), str):
+                    session["id"] = payload["id"]
+                if isinstance(payload.get("cwd"), str):
+                    session["cwd"] = payload["cwd"]
+                session["scripted"] = payload.get("source") == "exec"
+            elif kind == "response_item" and payload.get("type") == "message":
+                role = payload.get("role")
+                if role == "user":
+                    _codex_msg(session, ts, "you", _parts_text(payload.get("content"), ("input_text",)))
+                elif role == "assistant":
+                    _codex_msg(session, ts, "agent",
+                               _parts_text(payload.get("content"), ("output_text",)))
+            elif kind == "compacted" and isinstance(payload.get("message"), str):
+                _codex_msg(session, ts, "summary", payload["message"])
+    return session
+
+
+def _ro_connect(path: Path):
+    """Read-only connection (never immutable=1, so WAL data is seen); None if the file is absent."""
+    if not Path(path).exists():
+        return None
+    return sqlite3.connect("file:%s?mode=ro" % path, uri=True)
+
+
+def _codex_threads(home: Path):
+    """{id: (cwd, source, archived)} from state_5.sqlite; None if absent; raises sqlite3.Error."""
+    conn = _ro_connect(Path(home) / "state_5.sqlite")
+    if conn is None:
+        return None
+    with closing(conn):
+        return {r[0]: (r[1], r[2], bool(r[3]))
+                for r in conn.execute("SELECT id, cwd, source, archived FROM threads")}
+
+
+def _iso_ms(ms) -> str:
+    return datetime.fromtimestamp(ms / 1000, timezone.utc).isoformat(timespec="milliseconds") \
+        .replace("+00:00", "Z")
+
+
+def read_codex_db_thread(home: Path, thread_id: str) -> Session:
+    """Build a Session from thread_history_1.sqlite. Raises sqlite3.Error if unreadable."""
+    session = {"tool": "codex", "id": thread_id, "cwd": "", "scripted": False,
+               "archived": False, "msgs": []}
+    try:
+        info = (_codex_threads(home) or {}).get(thread_id)
+    except sqlite3.Error:
+        info = None
+    if info:
+        session["cwd"], session["scripted"], session["archived"] = \
+            info[0], info[1] == "exec", info[2]
+    conn = _ro_connect(Path(home) / "thread_history_1.sqlite")
+    if conn is None:
+        raise sqlite3.OperationalError("thread_history_1.sqlite not found")
+    with closing(conn):
+        rows = conn.execute("SELECT created_at_ms, item_json FROM thread_items "
+                            "WHERE thread_id = ? ORDER BY rollout_ordinal, created_at_ms",
+                            (thread_id,)).fetchall()
+    for ms, raw in rows:
+        try:
+            item = json.loads(raw)
+            ts = _iso_ms(ms)
+        except (ValueError, TypeError, OverflowError, OSError):
+            continue
+        kind = item.get("type") if isinstance(item, dict) else None
+        if kind == "userMessage":
+            _codex_msg(session, ts, "you", _parts_text(item.get("content"), ("text", "input_text")))
+        elif kind == "agentMessage" and isinstance(item.get("text"), str):
+            _codex_msg(session, ts, "agent", item["text"])
+        elif kind == "contextCompaction":
+            _codex_msg(session, ts, "summary", "[context compacted]")
+    return session
+
+
+def codex_sessions(home: Path, cache_dir: Path | None) -> Iterator[Session]:
+    """Yield one Session per Codex thread: from its rollout file when readable, else the database."""
+    home = Path(home)
+    if not home.is_dir():
+        return
+    folder = root_cache_dir(cache_dir, "codex", home)
+    found = {}      # thread id -> Session built from a file
+    skipped = set()  # thread ids whose file couldn't be read
+    for path in _codex_files(home):
+        tid = _rollout_id(path)
+        try:
+            session = cached(tid, path.stat().st_mtime, lambda p=path: read_codex_rollout(p), folder)
+        except Exception:  # unreadable file, no zstd, corrupt archive
+            skipped.add(tid)
+            continue
+        found.setdefault(session["id"], session)
+    threads = None
+    failed = False
+    try:
+        threads = _codex_threads(home)
+    except sqlite3.Error:
+        failed = True
+    for tid, session in found.items():
+        if threads and tid in threads:
+            session["archived"] = threads[tid][2]
+    wanted = [t for t in sorted(skipped) if t not in found]
+    wanted += [t for t in sorted(threads or {}) if t not in found and t not in skipped]
+    for session in found.values():
+        yield session
+    if not found and not wanted and not skipped:
+        # nothing readable at all: the database is all there could be
+        if failed:
+            warn_unreadable("codex", home)
+        return
+    for tid in wanted:
+        try:
+            session = read_codex_db_thread(home, tid)
+        except sqlite3.Error:
+            failed = True
+            continue
+        yield session
+    if failed and (wanted or not found):
+        warn_unreadable("codex", home)

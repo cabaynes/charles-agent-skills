@@ -41,7 +41,7 @@ def slug(path):
 
 
 # Seconds to wait before each retry of a call that hit the per-minute 429 (tests set this to [0, 0]).
-RATE_LIMIT_WAITS = [90, 180]
+RATE_LIMIT_WAITS = [120, 240, 480]
 
 
 class UsageLimit(Exception):

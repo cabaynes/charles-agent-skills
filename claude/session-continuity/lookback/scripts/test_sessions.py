@@ -2,7 +2,9 @@ import contextlib
 import io
 import json
 import os
+import shutil
 import subprocess
+import sys
 import tempfile
 import time
 import unittest
@@ -81,6 +83,32 @@ class ClaudeReaderTests(unittest.TestCase):
                 p = fake_claude(self.root, "n", "noise%d" % i, [rec])
                 self.assertEqual(sessions.read_claude(p)["msgs"], [])
 
+    def test_claude_injected_blocks_dropped_per_block(self):
+        s = self.read([
+            user([{"type": "text", "text": "<ide_opened_file>The user opened a.py</ide_opened_file>"},
+                  {"type": "text", "text": "fix the retry loop"}]),
+            user([{"type": "text", "text": "keep this"},
+                  {"type": "text", "text": "<system-reminder>x</system-reminder>"}]),
+            user("<ide_selection>some lines</ide_selection>"),
+            user([{"type": "text", "text": " <ide_selection>x</ide_selection>"}]),
+            agent([{"type": "text", "text": "<ide_ in prose stays"}]),
+        ])
+        self.assertEqual([(m["who"], m["text"]) for m in s["msgs"]],
+                         [("you", "fix the retry loop"), ("you", "keep this"),
+                          ("agent", "<ide_ in prose stays")])
+
+    @unittest.skipIf(hasattr(os, "geteuid") and os.geteuid() == 0, "root ignores modes")
+    def test_claude_root_under_unreadable_folder_fails_soft(self):
+        locked = Path(self.tmp.name) / "locked"
+        fake_claude(locked / "projects", "p", "s1", [user("hi")])
+        locked.chmod(0o000)
+        self.addCleanup(locked.chmod, 0o700)
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            self.assertEqual(list(sessions.claude_sessions(locked / "projects", None)), [])
+        self.assertEqual(err.getvalue(), "lookback: couldn't read claude history at %s "
+                         "(format changed?)\n" % (locked / "projects"))
+
     def test_claude_compact_summary(self):
         s = self.read([user("Summary of earlier work", isCompactSummary=True)])
         self.assertEqual([m["who"] for m in s["msgs"]], ["summary"])
@@ -155,9 +183,20 @@ class CacheTests(unittest.TestCase):
         self.assertEqual(os.stat(cache).st_mode & 0o777, 0o700)
         sub = [d for d in cache.iterdir()]
         self.assertEqual(len(sub), 1)
-        self.assertRegex(sub[0].name, r"^claude-[0-9a-f]{8}$")
+        self.assertRegex(sub[0].name, r"^claude-v%d-[0-9a-f]{8}$" % sessions.CACHE_VERSION)
         self.assertEqual(os.stat(sub[0]).st_mode & 0o777, 0o700)
         self.assertTrue((sub[0] / "s1.jsonl").exists())
+
+    def test_cache_version_in_folder_name(self):
+        root = self.base / "projects"
+        fake_claude(root, "p", "s1", [user("hi")])
+        cache = self.base / "c"
+        list(sessions.claude_sessions(root, cache))
+        with mock.patch.object(sessions, "CACHE_VERSION", sessions.CACHE_VERSION + 1):
+            list(sessions.claude_sessions(root, cache))
+        names = sorted(d.name.split("-")[1] for d in cache.iterdir())
+        self.assertEqual(names, ["v%d" % sessions.CACHE_VERSION,
+                                 "v%d" % (sessions.CACHE_VERSION + 1)])
 
     def test_cache_sees_append_made_during_build(self):
         root = self.base / "projects"
@@ -387,6 +426,28 @@ class CodexReaderTests(unittest.TestCase):
         out = self.all_sessions()
         self.assertEqual([(m["who"], m["text"]) for m in out[0]["msgs"]], [("you", "kept")])
 
+    def test_codex_db_home_with_uri_characters(self):
+        home = Path(self.tmp.name) / "co#dex?x%41"
+        conns = fake_codex_db(home, [("t9", "/c", "vscode", 0)],
+                              [("t9", db_user("hi"), 1760000000000)])
+        self.addCleanup(lambda: [c.close() for c in conns])
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            out = list(sessions.codex_sessions(home, None))
+        self.assertEqual([(s["id"], len(s["msgs"])) for s in out], [("t9", 1)])
+        self.assertEqual(err.getvalue(), "")
+
+    @unittest.skipIf(hasattr(os, "geteuid") and os.geteuid() == 0, "root ignores modes")
+    def test_codex_unreadable_home_warns(self):
+        fake_codex_rollout(self.home, "t1", items=[cx_msg("user", "hi")])
+        self.home.chmod(0o000)
+        self.addCleanup(self.home.chmod, 0o700)
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            self.assertEqual(self.all_sessions(), [])
+        self.assertEqual(len(err.getvalue().splitlines()), 1)
+        self.assertIn("couldn't read codex history", err.getvalue())
+
     def test_codex_db_only_thread_without_file(self):
         conns = fake_codex_db(self.home, [("t9", "/c", "vscode", 0)],
                               [("t9", db_user("hi"), 1760000000000)])
@@ -461,7 +522,7 @@ class CodexReaderTests(unittest.TestCase):
         cache = Path(self.tmp.name) / "c"
         list(sessions.codex_sessions(self.home, cache))
         sub = list(cache.iterdir())
-        self.assertRegex(sub[0].name, r"^codex-[0-9a-f]{8}$")
+        self.assertRegex(sub[0].name, r"^codex-v%d-[0-9a-f]{8}$" % sessions.CACHE_VERSION)
         self.assertTrue((sub[0] / "t1.jsonl").exists())
 
 
@@ -479,6 +540,11 @@ class CommandTests(unittest.TestCase):
         for name in ("CLAUDE_CODE_SESSION_ID", "CODEX_THREAD_ID", "CODEX_SESSION_ID"):
             os.environ.pop(name, None)
         self.set_tz("UTC")
+        self.clear_caches()
+
+    def clear_caches(self):
+        sessions.project_key.cache_clear()
+        sessions._main_repo.cache_clear()
 
     def set_tz(self, name):
         old = os.environ.get("TZ")
@@ -547,7 +613,9 @@ class CommandTests(unittest.TestCase):
     def test_project_key_subdir_and_worktree(self):
         self.assertEqual(sessions.project_key("/x/proj/.claude/worktrees/feat"),
                          sessions.project_key("/x/Proj"))
-        self.assertEqual(sessions.project_key("/x/proj/.codex/worktrees/a/"), "/x/proj")
+        # a Codex app worktree is $CODEX_HOME/worktrees/<id>/<Project>, not inside the repo
+        self.assertEqual(sessions.project_key("/x/u/.codex/worktrees/a1b2/MyRepo/sub"),
+                         "/x/u/.codex/worktrees/a1b2/myrepo")
         self.assertEqual(sessions.project_key("/x/Proj/"), "/x/proj")
         repo = Path(self.tmp.name) / "repo"
         (repo / "sub" / "deep").mkdir(parents=True)
@@ -570,6 +638,57 @@ class CommandTests(unittest.TestCase):
         self.assertEqual(ids("all"), ["a", "b", "c", "d"])
         self.assertEqual(sorted(h["id"] for h in sessions.search(
             ["needle"], "all", None, None, 10, False, exclude="/x/proj")[0]), ["d"])
+
+    def test_codex_app_worktree_gone(self):
+        cwd = "/x/u/.codex/worktrees/a1b2/myrepo"
+        self.assertEqual(sessions._label(cwd), "myrepo")
+        self.assertEqual(sessions._label(cwd + "/sub/dir"), "myrepo")
+        self.assertEqual(sessions._label("/x/proj/.claude/worktrees/feat/sub"), "proj")
+        self.assertEqual(sessions._label("/x/proj/"), "proj")
+        with mock.patch.dict(os.environ, {"CODEX_HOME": "/data/cx"}):  # custom home name
+            self.assertEqual(sessions._label("/data/cx/worktrees/9f/Shop/web"), "Shop")
+            self.assertIsNone(sessions._codex_worktree("/data/cxother/worktrees/9f/Shop"))
+        fake_codex_rollout(self.home, "wt1", cwd=cwd + "/sub", items=[cx_msg("user", "needle")])
+        self.add("other", [("you", "needle", "2026-01-01T10:00:00Z")], cwd="/x/u/elsewhere")
+        hits, _ = self.search(["needle"], "myrepo")
+        self.assertEqual([(h["id"], h["project"]) for h in hits], [("wt1", "myrepo")])
+        self.assertEqual([h["id"] for h in self.search(["needle"], "/src/myrepo")[0]], ["wt1"])
+        self.assertEqual([h["id"] for h in self.search(["needle"], "/src/notmyrepo")[0]], [])
+        self.assertEqual([h["id"] for h in self.search(["needle"], "u")[0]], [])  # never the home
+        out = self.run_cli("search", "needle", "--project", "myrepo")[1]
+        self.assertIn(" · codex · myrepo · wt1 · you #1 · ", out)
+
+    def test_codex_app_worktree_resolves_to_main_checkout(self):
+        base = Path(os.path.realpath(self.tmp.name))
+        repo = base / "src" / "myrepo"
+        repo.mkdir(parents=True)
+        git = ["git", "-c", "user.name=t", "-c", "user.email=t@example.com"]
+        subprocess.run(git + ["init", "-q", str(repo)], check=True)
+        subprocess.run(git + ["-C", str(repo), "commit", "-q", "--allow-empty", "-m", "x"],
+                       check=True)
+        wt = Path(os.path.realpath(self.home)) / "worktrees" / "a1b2" / "myrepo"
+        subprocess.run(git + ["-C", str(repo), "worktree", "add", "-q", "--detach", str(wt)],
+                       check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        (wt / "sub").mkdir()
+        key = sessions.project_key(str(repo))
+        self.assertEqual(sessions.project_key(str(wt)), key)
+        self.assertEqual(sessions.project_key(str(wt / "sub")), key)
+        self.assertEqual(sessions._main_repo.cache_info().misses, 1)  # one git call per worktree
+        self.assertEqual(sessions.current_key(str(wt / "sub")), key)  # run from the worktree
+        fake_codex_rollout(self.home, "wt1", cwd=str(wt / "sub"), items=[cx_msg("user", "needle")])
+        hits, _ = self.search(["needle"], key)
+        self.assertEqual([(h["id"], h["project"]) for h in hits], [("wt1", "myrepo")])
+        self.assertEqual(sessions.projects(), [(str(repo), "2026-11-12")])
+        # once the worktree is removed, it is matched by project name only
+        shutil.rmtree(wt)
+        self.clear_caches()
+        self.assertEqual([h["id"] for h in self.search(["needle"], key)[0]], ["wt1"])
+        self.assertEqual(sessions.projects(), [])
+        with mock.patch.object(os, "getcwd", return_value=str(repo)):
+            out = self.run_cli("search", "needle")[1].splitlines()
+        self.assertEqual(out[0], "== this project ==")
+        self.assertIn(" · codex · myrepo · wt1 · you #1 · ", out[1])
+        self.assertEqual(out[2:], ["== other projects =="])
 
     def test_searches_both_tools(self):
         self.add("cl", [("you", "needle in claude", "2026-01-01T10:00:00Z")])
@@ -638,6 +757,24 @@ class CommandTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("#9 · you · 2026-01-01", out)
         self.assertTrue(out.rstrip().endswith("z" * 1500 + " … (+3500 chars)"))
+
+    def test_show_outside_session_exits_1(self):
+        self.add("s1", [("you", "one", "2026-01-01T10:00:00Z"), ("agent", "two", "2026-01-01T10:00:01Z")])
+        code, out, err = self.run_cli("show", "s1", "--around", "40")
+        self.assertEqual((code, out), (1, ""))
+        self.assertEqual(err, "lookback: no messages in that range (the session has 2)\n")
+        self.assertEqual(self.run_cli("show", "s1", "--around", "4", "--before", "2")[0], 0)
+
+    def test_lone_surrogate_does_not_kill_printing(self):
+        p = fake_claude(self.claude, "p", "s1", [])
+        p.write_text(json.dumps(user("needle \ud800 here")) + "\n")  # JSON keeps the \ud800 escape
+        env = dict(os.environ, PYTHONIOENCODING="utf-8")
+        script = str(Path(sessions.__file__).resolve())
+        for argv in (["search", "needle", "--project", "all"], ["show", "s1", "--around", "1"]):
+            r = subprocess.run([sys.executable, script] + argv, env=env, stdout=subprocess.PIPE,
+                               stderr=subprocess.PIPE)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIn(b"needle ? here", r.stdout)
 
     def test_show_ambiguous_prefix_exits_2(self):
         self.add("abc111", [("you", "one", "2026-01-01T10:00:00Z")])

@@ -1,9 +1,9 @@
-# Codex test results — 2026-10-13 (0.11.0)
+# Codex test results — 2026-12-01 (0.12.0)
 
 Codex CLI `0.160.0`, model `gpt-6-astra`, reasoning effort `medium`. Every scenario ran through the
 real `codex exec` in a throwaway `CODEX_HOME`, with git pushes going to a local bare repo, on the
-ChatGPT plan's Codex allowance (no API key). Earlier headline runs (0.10.0, 41/41, 2026-10-12;
-0.9.0, 30/30, 2026-09-29) are summarised under **Earlier runs**.
+ChatGPT plan's Codex allowance (no API key). Earlier headline runs (0.11.0, 42/42, 2026-10-13;
+0.10.0, 41/41, 2026-10-12; 0.9.0, 30/30, 2026-09-29) are summarised under **Earlier runs**.
 
 ## 1. End-to-end scenarios — 46/46
 
@@ -13,7 +13,7 @@ ChatGPT plan's Codex allowance (no API key). Earlier headline runs (0.10.0, 41/4
 |---|---|---|
 | grill-me | 4/4 | Session file at the skill's path; ends on a question; writes nothing else |
 | takenotes | 7/7 | Vendor fact → project note; "in every project" preference → global note; loader block added to global `AGENTS.md`; Operational block in the report; a second run adds no duplicate loader block |
-| openthreads | 10/10 | `add` creates `OPEN-THREADS.md` in exactly one of its two allowed places, with the five fixed `##` sections and Closed's four `###` groups, and the item as one dated line carrying its due date; a second `add` appends without duplicating; `list` prints both items with per-section counts **and** `Closed in the last 60 days: 0`, leaving the file byte-identical; `done` removes the named line from the open sections only and writes `- [x] <outcome> — added … (user), closed 2026-10-13` under the matching Closed group; no commit |
+| openthreads | 10/10 | `add` creates `OPEN-THREADS.md` in exactly one of its two allowed places, with the five fixed `##` sections and Closed's four `###` groups, and the item as one dated line carrying its due date; a second `add` appends without duplicating; `list` prints both items with per-section counts **and** `Closed in the last 60 days: 0`, leaving the file byte-identical; `done` removes the named line from the open sections only and writes `- [x] <outcome> — added … (user), closed <run date>` under the matching Closed group; no commit |
 | putdown | 8/8 | Handoff in `$CODEX_HOME/putdowns/`; "Must address" holds the requested item; paste line is `$pickup`; final message carries a labelled `openthreads:` line; clean tree; **exactly one** commit; pushed |
 | pickup | 4/4 | Briefing repeats the "Must address" item; briefs an **Open threads** block naming the item openthreads parked; stops for confirmation (no edits, no commits) |
 | newproject | 5/5 | `AGENTS.md` stub, no `CLAUDE.md`, notes folder + index, git initialized |
@@ -42,16 +42,17 @@ the list on the way out, and pickup must surface what is still open on the way b
   the user who would approve it interactively. This is the confirmed cause of the unexplained
   "wrote its handoff but did not commit" run noted on 2026-09-29.
 
-0.10.0's 41/41 run followed those two fixes. The 0.11.0 run above re-ran the same prompts against
-the rebuilt skills, with the openthreads scenario grown by one check for the Closed section.
+0.10.0's 41/41 run followed those two fixes. Later runs re-ran the same prompts against the rebuilt
+skills: 0.11.0 grew the openthreads scenario by one check for the Closed section, and the 0.12.0
+run above added the lookback scenario.
 
-## 2. Spec check — 63/63
+## 2. Spec check — 72/72
 
 `python3 tests/codex/spec_check.py` checks each generated `SKILL.md` against the
 [Agent Skills specification](https://agentskills.io/specification): name format and folder match,
 description length, only spec frontmatter fields, and that relative links resolve. It also checks
 this repo's conventions: the description says when to use the skill and when not to, and the body
-shows the `$name` invocation. Nine checks per skill, seven skills.
+shows the `$name` invocation. Nine checks per skill, eight skills.
 
 - **All pass since 0.11.6.** Until then `skill-dict`'s description never said when *not* to use it
   (62/63). The fix changed a trigger description, so the Claude trigger eval was re-run first (three
@@ -101,7 +102,7 @@ Session Continuity Loop rather than on its own.
   **46/46** in one run (suite exit 0). The harness's 429 backoff retried `openthreads-list` (3 waits)
   and `lookback` (2 waits); both recovered. [last-run.json](last-run.json) is this run (46 entries).
   Auto-fire (`python3 tests/codex/lookback_autofire.py`): **5/5** prompts that never name the skill
-  made Codex read lookback's SKILL.md: "remember when I told you the staging bucket name? what was
+  showed lookback's SKILL.md being opened in the run log: "remember when I told you the staging bucket name? what was
   it"; "what did I say the staging bucket was called, earlier?"; "go back to the conversation where I
   gave you the bucket name for staging and tell me what it was"; "a while ago I mentioned a staging
   bucket. find that and remind me of the name"; "find the session where we talked about the staging

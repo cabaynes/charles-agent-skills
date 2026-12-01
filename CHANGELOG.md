@@ -27,10 +27,30 @@ All notable changes to this project will be documented here. Format roughly foll
 - Docs and install lines now list five loop skills instead of four: `README.md`, `INSTALL.md`,
   `claude/session-continuity/README.md`, `workspace/README.md`, `tests/install-oneliners.sh`.
 
+### Fixed (final review)
+
+- **lookback's search commands can't abort in zsh.** Step 2 used bare `*` globs (`~/.claude/projects/*/memory/`);
+  in zsh a glob that matches nothing aborts the whole command, so a Codex-only user's all-projects search silently
+  searched nothing. It now uses `find` with quoted patterns, adds Codex putdowns to the all-projects search, says to
+  turn a project name into the memory-folder form first, and how to quote a term containing `'`.
+- **Codex app worktrees** (`$CODEX_HOME/worktrees/<id>/<Project>`) count as their main checkout, found with one
+  cached `git rev-parse --git-common-dir` per worktree, or by project name once the worktree is gone. **Why:** the
+  old rule treated them like Claude Code's in-repo worktrees and turned `~/.codex/worktrees/a1b2/myrepo` into the
+  home folder.
+- **sessions.py:** the cache folder name carries a format version (`claude-v1-<hash>`), so a reader fix reaches
+  sessions cached before it; an unreadable history root warns instead of crashing on Python 3.9-3.11; a Codex home
+  with `#`, `?` or `%` in its path opens its databases; a lone surrogate in old text no longer stops printing;
+  `show --around` outside the session says so and exits 1; Claude user messages are filtered per text block, and
+  VS Code's `<ide_…>` context blocks are skipped.
+- **lookback SKILL.md:** never grep the raw conversation folders; a hit inside an earlier lookback answer is
+  secondhand; pass a subfolder-started project as the path `sessions.py projects` prints.
+- Stale counts: spec check 72/72 (README, RESULTS), eight skills, RESULTS heading now 2026-12-01 (0.12.0).
+
 ### Tested
 
 - **Codex end-to-end suite: 46/46** on Codex CLI 0.160.0 (ChatGPT plan), including lookback's four checks.
-- **Codex auto-fire: 5/5.** All five prompts that never name lookback made Codex read its SKILL.md.
+- **Codex auto-fire: 5/5.** All five prompts that never name lookback showed lookback's SKILL.md being opened in
+  the run log.
 
 ## [0.11.15] — 2026-11-30
 

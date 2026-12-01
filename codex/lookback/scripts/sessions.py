@@ -8,6 +8,7 @@ import json
 import os
 import re
 import sqlite3
+import stat
 import subprocess
 import sys
 import tempfile
@@ -24,8 +25,22 @@ except ImportError:
 Session = dict
 Msg = dict
 
+# Injected context, not the user's words. Checked per text block (like Codex), so one injected
+# block (e.g. the VS Code extension's <ide_opened_file>) doesn't hide the typed text beside it.
 CLAUDE_SKIP_PREFIXES = ("<command-", "<local-command-", "<bash-", "<system-reminder>",
-                        "<task-notification>", "[Request interrupted")
+                        "<task-notification>", "[Request interrupted", "<ide_")
+# Bump when what the readers store changes, so caches built by an older reader are not reused.
+CACHE_VERSION = 1
+
+
+def _isdir(path) -> bool | None:
+    """True/False for a folder/other file; None when absent. Any other OSError (an unreadable
+    parent, say) is raised: Path.exists()/is_dir() raise it on Python 3.9-3.11 but return False
+    on newer Python, so they can't tell "not there" from "can't look"."""
+    try:
+        return stat.S_ISDIR(os.stat(path).st_mode)
+    except (FileNotFoundError, NotADirectoryError):
+        return None
 
 
 def warn_unreadable(tool: str, path: Path) -> None:
@@ -36,11 +51,13 @@ def warn_unreadable(tool: str, path: Path) -> None:
 # ---- cache ----
 
 def root_cache_dir(base: Path | None, tool: str, root: Path) -> Path | None:
-    """<base>/<tool>-<first 8 hex of sha1(root)>, created with mode 700; None if unusable."""
+    """<base>/<tool>-v<CACHE_VERSION>-<first 8 hex of sha1(root)>, created with mode 700;
+    None if unusable."""
     if base is None:
         return None
     try:
-        folder = Path(base) / ("%s-%s" % (tool, hashlib.sha1(str(root).encode()).hexdigest()[:8]))
+        folder = Path(base) / ("%s-v%d-%s" % (tool, CACHE_VERSION,
+                                              hashlib.sha1(str(root).encode()).hexdigest()[:8]))
         Path(base).mkdir(mode=0o700, parents=True, exist_ok=True)
         folder.mkdir(mode=0o700, exist_ok=True)
         return folder
@@ -98,14 +115,18 @@ def cached(key: str, src_mtime: float, build: Callable[[], Session],
 
 # ---- Claude ----
 
-def _claude_text(content) -> str:
+def _claude_text(content, user: bool = False) -> str:
+    """The text blocks joined; for the user's messages each injected-context block is dropped."""
     if isinstance(content, str):
-        return content
-    if isinstance(content, list):
-        return "\n".join(b.get("text", "") for b in content
-                         if isinstance(b, dict) and b.get("type") == "text"
-                         and isinstance(b.get("text"), str))
-    return ""
+        texts = [content]
+    elif isinstance(content, list):
+        texts = [b["text"] for b in content if isinstance(b, dict) and b.get("type") == "text"
+                 and isinstance(b.get("text"), str)]
+    else:
+        return ""
+    if user:
+        texts = [t for t in texts if not t.lstrip().startswith(CLAUDE_SKIP_PREFIXES)]
+    return "\n".join(texts)
 
 
 def read_claude(path: Path) -> Session:
@@ -128,10 +149,9 @@ def read_claude(path: Path) -> Session:
             if kind not in ("user", "assistant") or rec.get("isSidechain") or rec.get("isMeta"):
                 continue
             message = rec.get("message")
-            text = _claude_text(message.get("content") if isinstance(message, dict) else None)
+            text = _claude_text(message.get("content") if isinstance(message, dict) else None,
+                                user=kind == "user")
             if not text.strip():
-                continue
-            if kind == "user" and text.lstrip().startswith(CLAUDE_SKIP_PREFIXES):
                 continue
             if rec.get("isCompactSummary"):
                 who = "summary"
@@ -147,9 +167,9 @@ def claude_sessions(root: Path, cache_dir: Path | None,
     """Yield every top-level session under root/<project>/*.jsonl (never subagents/);
     with id_prefix, only those whose id starts with it (the rest are not parsed)."""
     root = Path(root)
-    if not root.exists():
-        return
     try:
+        if _isdir(root) is None:
+            return
         files = sorted(p for d in root.iterdir() if d.is_dir() for p in d.glob("*.jsonl"))
     except OSError:
         warn_unreadable("claude", root)
@@ -179,7 +199,7 @@ def _codex_files(home: Path) -> list:
     out = []
     for folder in ("sessions", "archived_sessions"):
         base = Path(home) / folder
-        if base.is_dir():
+        if _isdir(base):
             out.extend(base.glob("**/rollout-*.jsonl"))
             out.extend(base.glob("**/rollout-*.jsonl.zst"))
     return sorted(out)
@@ -246,9 +266,13 @@ def read_codex_rollout(path: Path) -> Session:
 
 def _ro_connect(path: Path):
     """Read-only connection (never immutable=1, so WAL data is seen); None if the file is absent."""
-    if not Path(path).exists():
-        return None
-    return sqlite3.connect("file:%s?mode=ro" % path, uri=True)
+    try:
+        if _isdir(path) is None:
+            return None
+    except OSError as e:  # e.g. an unreadable CODEX_HOME: report it like a broken database
+        raise sqlite3.OperationalError(str(e))
+    # as_uri() percent-encodes ?, # and % in the path, which a raw "file:%s" would misread
+    return sqlite3.connect(Path(os.path.abspath(path)).as_uri() + "?mode=ro", uri=True)
 
 
 def _codex_threads(home: Path):
@@ -308,12 +332,20 @@ def codex_sessions(home: Path, cache_dir: Path | None, id_prefix: str = "") -> I
     """Yield one Session per Codex thread: from its rollout file when readable, else the database.
     With id_prefix, only threads whose id starts with it are parsed."""
     home = Path(home)
-    if not home.is_dir():
+    try:
+        if not _isdir(home):
+            return
+    except OSError:
+        warn_unreadable("codex", home)
         return
     folder = root_cache_dir(cache_dir, "codex", home)
     found = {}      # thread id -> Session built from a file
     skipped = set()  # thread ids whose file couldn't be read
-    for path in _codex_files(home):
+    try:
+        files = _codex_files(home)
+    except OSError:  # session folders unreadable: the database may still have the threads
+        files = []
+    for path in files:
         tid = _rollout_id(path)
         if not tid.startswith(id_prefix):
             continue
@@ -355,19 +387,69 @@ def codex_sessions(home: Path, cache_dir: Path | None, id_prefix: str = "") -> I
 
 # ---- search layer ----
 
-_WORKTREE_TAIL = re.compile(r"/\.(?:claude|codex)/worktrees/[^/]+(?:/.*)?$")
+# Claude Code worktrees live inside the repo: <repo>/.claude/worktrees/<name>[/...].
+_CLAUDE_WORKTREE_TAIL = re.compile(r"/\.claude/worktrees/[^/]+(?:/.*)?$")
 EXCERPT_BODY = 216  # plus up to two "…" stays within 220
 
 
-def _strip_worktree(cwd: str) -> str:
-    return _WORKTREE_TAIL.sub("", cwd).rstrip("/")
+@functools.lru_cache(maxsize=None)
+def _codex_worktree_re(configured: str):
+    homes = [r"[^\n]*/\.codex"]
+    if configured:
+        for h in sorted({configured, os.path.realpath(configured)}):
+            if h.rstrip("/"):
+                homes.append(re.escape(h.rstrip("/")))
+    return re.compile(r"^((?:%s)/worktrees/[^/]+/([^/]+))(?:/.*)?$" % "|".join(homes), re.I)
+
+
+def _codex_worktree(cwd: str):
+    """(worktree folder, project name) when cwd is inside a Codex app worktree,
+    $CODEX_HOME/worktrees/<id>/<Project>[/...] (any .../.codex, or the configured CODEX_HOME);
+    else None. Case-insensitive, so it also recognizes a lowercased project key."""
+    m = _codex_worktree_re(os.environ.get("CODEX_HOME") or "").match(cwd)
+    return (m.group(1), m.group(2)) if m else None
+
+
+@functools.lru_cache(maxsize=None)
+def _main_repo(worktree: str) -> str | None:
+    """The main checkout a git worktree belongs to (parent of its common .git dir); None when
+    the folder is gone or git can't tell. One git call per worktree folder."""
+    if not os.path.isdir(worktree):
+        return None
+    try:
+        out = subprocess.run(["git", "-C", worktree, "rev-parse", "--path-format=absolute",
+                              "--git-common-dir"], stdout=subprocess.PIPE,
+                             stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL, timeout=5)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    common = out.stdout.decode("utf-8", "replace").strip()
+    if out.returncode or not os.path.isabs(common):
+        return None
+    common = common.rstrip("/")
+    return os.path.dirname(common) if os.path.basename(common) == ".git" else common
+
+
+def _project_base(cwd: str) -> str:
+    """cwd as a project folder: a Claude worktree becomes its repo; a Codex app worktree its
+    main checkout when that can still be found, else the worktree folder itself (whose
+    basename is the project name). No trailing /."""
+    wt = _codex_worktree(cwd)
+    if wt:
+        return (_main_repo(wt[0]) or wt[0]).rstrip("/")
+    return _CLAUDE_WORKTREE_TAIL.sub("", cwd).rstrip("/")
+
+
+def _label(cwd: str) -> str:
+    """Project name printed on a hit: the folder's basename, or a Codex worktree's <Project>."""
+    wt = _codex_worktree(cwd)
+    return wt[1] if wt else os.path.basename(_CLAUDE_WORKTREE_TAIL.sub("", cwd).rstrip("/"))
 
 
 @functools.lru_cache(maxsize=None)
 def project_key(cwd: str) -> str:
-    """cwd without a /.claude|.codex/worktrees/<name> tail or trailing /, symlinks resolved
-    (so /tmp and /private/tmp agree), lowercased. "" stays ""."""
-    base = _strip_worktree(cwd)
+    """_project_base(cwd) with symlinks resolved (so /tmp and /private/tmp agree), lowercased.
+    "" stays ""."""
+    base = _project_base(cwd)
     return os.path.realpath(base).lower() if base else ""
 
 
@@ -392,9 +474,13 @@ def _in_scope(key: str, scope: str) -> bool:
     (basename of the key)."""
     if scope == "all":
         return True
+    name = key.rsplit("/", 1)[-1]
     if "/" in scope:
-        return key == scope or key.startswith(scope + "/")
-    return key.rsplit("/", 1)[-1] == scope.lower()
+        if key == scope or key.startswith(scope + "/"):
+            return True
+        # a Codex worktree whose checkout is gone is known only by its project name
+        return bool(_codex_worktree(key)) and name == scope.rstrip("/").rsplit("/", 1)[-1]
+    return name == scope.lower()
 
 
 def _local(ts) -> datetime | None:
@@ -465,7 +551,7 @@ def search(terms, scope: str, since, until, limit: int, include_scripted: bool,
         key = project_key(s["cwd"])
         if not _in_scope(key, scope) or (exclude and _in_scope(key, exclude)):
             continue
-        project = os.path.basename(_strip_worktree(s["cwd"]))
+        project = _label(s["cwd"])
         for m in s["msgs"]:
             low = m["text"].lower()
             counts = [low.count(t) for t in terms]
@@ -494,25 +580,34 @@ class PrefixError(Exception):
         self.ids = ids
 
 
-def show(prefix: str, around: int, before: int, after: int) -> list:
-    """Messages around..before/after of the one session whose id starts with prefix (scripted
-    sessions included). Raises PrefixError when zero or several sessions match."""
+def find_session(prefix: str) -> Session:
+    """The one session whose id starts with prefix (scripted sessions included; an exact id
+    wins). Raises PrefixError when zero or several sessions match."""
     found = [s for s in all_sessions(True, prefix) if s["id"].startswith(prefix)]
     exact = [s for s in found if s["id"] == prefix]
     found = exact or found
     if len(found) != 1:
         raise PrefixError(sorted(s["id"] for s in found))
-    return [m for m in found[0]["msgs"] if around - before <= m["n"] <= around + after]
+    return found[0]
+
+
+def _window(session: Session, around: int, before: int, after: int) -> list:
+    return [m for m in session["msgs"] if around - before <= m["n"] <= around + after]
+
+
+def show(prefix: str, around: int, before: int, after: int) -> list:
+    """Messages around-before..around+after of the session find_session(prefix) picks."""
+    return _window(find_session(prefix), around, before, after)
 
 
 def projects() -> list:
     """[(path, last date)], newest first: every existing project folder seen in non-scripted
     sessions, resolved to its git root (else the folder), deduped, local dates."""
-    last = {}  # cwd with worktree tail stripped -> newest local date
+    last = {}  # project folder (worktrees mapped to their checkout) -> newest local date
     for s in all_sessions(False):
         dates = [_date(d) for d in (_local(m["ts"]) for m in s["msgs"]) if d]
         if s["cwd"] and dates:
-            cwd = _strip_worktree(s["cwd"])
+            cwd = _project_base(s["cwd"])
             last[cwd] = max(last.get(cwd, ""), max(dates))
     best = {}  # project key -> (path, date)
     for cwd in sorted(last):
@@ -602,13 +697,18 @@ def _cmd_search(a) -> int:
 
 def _cmd_show(a) -> int:
     try:
-        msgs = show(a.prefix, a.around, a.before, a.after)
+        session = find_session(a.prefix)
     except PrefixError as e:
         if e.ids:
             print("lookback: %r matches several sessions: %s" % (a.prefix, ", ".join(e.ids)),
                   file=sys.stderr)
             return 2
         print("lookback: no session id starts with %r" % a.prefix, file=sys.stderr)
+        return 1
+    msgs = _window(session, a.around, a.before, a.after)
+    if not msgs:
+        print("lookback: no messages in that range (the session has %d)" % len(session["msgs"]),
+              file=sys.stderr)
         return 1
     for m in msgs:
         dt = _local(m["ts"])
@@ -656,6 +756,13 @@ def main(argv=None) -> int:
         run=_cmd_projects)
     sub.add_parser("oldest", help="oldest message date per tool").set_defaults(run=_cmd_oldest)
     args = parser.parse_args(argv)
+    for stream in (sys.stdout, sys.stderr):
+        # a lone surrogate in old history text must not kill printing
+        if hasattr(stream, "reconfigure"):
+            try:
+                stream.reconfigure(errors="replace")
+            except (ValueError, OSError):
+                pass
     try:
         return args.run(args) or 0
     except BrokenPipeError:  # e.g. piped into head: stop quietly

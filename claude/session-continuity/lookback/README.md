@@ -55,6 +55,8 @@ A few details:
 
 - A search never returns the conversation you're in right now.
 - Script runs (`claude -p` and `codex exec`) are skipped, so only conversations you had yourself are searched.
-- It only reads. The one thing it writes is a cache in `~/.cache/lookback/` (or `$LOOKBACK_CACHE_DIR`), so repeat searches are fast. The folder is private to your user, but it holds a copy of your conversation text, so treat it like the history itself.
+- It only reads. The one thing it writes is a cache in `~/.cache/lookback/` (or `$LOOKBACK_CACHE_DIR`), so repeat searches are fast. It keeps one folder per history location and cache format, named like `claude-v1-<hash>`; a new format starts a fresh folder, and an older one can be deleted. The folder is private to your user, but it holds a copy of your conversation text, so treat it like the history itself.
+- Inside Codex's sandbox the cache can't be written, so each run there reads all your history again. That's slower when the history is big, but the results are the same.
+- Worktrees count as their project. A Claude Code worktree (`<repo>/.claude/worktrees/<name>`) counts as its repo. A Codex app worktree (`$CODEX_HOME/worktrees/<id>/<Project>`) counts as the checkout it came from, or by its project name once the worktree is gone.
 - It needs Python 3.9 or newer. Older Codex sessions are stored compressed, and reading those directly needs Python 3.14. On older Python it uses Codex's own database copy of those sessions instead.
 - History is found in the usual places: `~/.claude/projects` for Claude Code and `~/.codex` for Codex. Set `LOOKBACK_CLAUDE_DIR` or `CODEX_HOME` if yours live somewhere else.

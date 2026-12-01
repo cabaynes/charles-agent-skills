@@ -40,7 +40,7 @@ def slug(path):
     return str(path).replace("/", "-")
 
 
-# Seconds to wait before each retry of a call that hit the per-minute 429 (tests set this to [0, 0]).
+# Seconds to wait before each retry of a call that hit the per-minute 429.
 RATE_LIMIT_WAITS = [120, 240, 480]
 
 

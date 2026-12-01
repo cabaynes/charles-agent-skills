@@ -287,7 +287,7 @@ def read_codex_db_thread(home: Path, thread_id: str) -> Session:
         elif kind == "agentMessage" and isinstance(item.get("text"), str):
             _codex_msg(session, ts, "agent", item["text"])
         elif kind == "contextCompaction":
-            _codex_msg(session, ts, "summary", "[context compacted]")
+            _codex_msg(session, ts, "summary", item["text"] if isinstance(item.get("text"), str) else "")
     return session
 
 

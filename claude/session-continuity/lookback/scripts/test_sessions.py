@@ -329,10 +329,18 @@ class CodexReaderTests(unittest.TestCase):
         self.assertEqual(len(out), 1)
         s = out[0]
         self.assertEqual([(m["who"], m["text"]) for m in s["msgs"]],
-                         [("you", "asked"), ("agent", "answered"),
-                          ("summary", "[context compacted]")])
+                         [("you", "asked"), ("agent", "answered")])
         self.assertEqual((s["cwd"], s["scripted"], s["archived"]), ("/db/cwd", True, True))
         self.assertRegex(s["msgs"][0]["ts"], r"^2025-10-\d\dT\d\d:\d\d:\d\d")
+
+    def test_codex_db_compaction_text_only_when_present(self):
+        conns = fake_codex_db(self.home, [("t5", "/c", "vscode", 0)], [
+            ("t5", {"type": "contextCompaction", "id": "c1"}, 1760000000000),
+            ("t5", {"type": "contextCompaction", "id": "c2", "text": "earlier work"}, 1760000001000)])
+        self.addCleanup(lambda: [c.close() for c in conns])
+        out = self.all_sessions()
+        self.assertEqual([(m["who"], m["text"]) for m in out[0]["msgs"]],
+                         [("summary", "earlier work")])
 
     def test_codex_db_only_thread_without_file(self):
         conns = fake_codex_db(self.home, [("t9", "/c", "vscode", 0)],

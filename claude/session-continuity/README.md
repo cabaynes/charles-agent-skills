@@ -1,19 +1,21 @@
-# Session Continuity Loop — `/openthreads` + `/takenotes` + `/putdown` + `/pickup`
+# Session Continuity Loop — `/openthreads` + `/takenotes` + `/putdown` + `/pickup` + `/lookback`
 
-> `/openthreads`, `/takenotes`, `/putdown` and `/pickup` are **one set** — install all four.
+> `/openthreads`, `/takenotes`, `/putdown`, `/pickup` and `/lookback` are **one set** — install all five.
 > The first two you use as you work; `/putdown` runs both of them on the way out, and `/pickup`
-> reads what they kept on the way back in. That's the loop.
+> reads what they kept on the way back in. That's the loop. `/lookback` sits beside it: whenever you need
+> something from further back, it searches what the loop wrote and the old conversations themselves.
 
-Without this four-skill set, an agent's working memory resets with every fresh session. These four fill the memory gap between sessions and keep that memory healthy and complete, preventing duplicated mistakes and stale knowledge. Use openthreads and takenotes during a work session as you see fit, then end every session with a putdown. Start your next session with a pickup, and never repeat yourself again.
+Without this five-skill set, an agent's working memory resets with every fresh session. These five fill the memory gap between sessions and keep that memory healthy and complete, preventing duplicated mistakes and stale knowledge. Use openthreads and takenotes during a work session as you see fit, then end every session with a putdown. Start your next session with a pickup, and never repeat yourself again. When you need something from further back, ask lookback.
 
 ## What
 
-Four skills that preserve work across Claude Code context resets, in the order you meet them in a session. The last one leads straight back to the first, which is why it's a loop:
+Five skills that preserve work across Claude Code context resets. Four are in the order you meet them in a session, and the last of those leads straight back to the first, which is why it's a loop. The fifth reaches back into the past whenever you need it:
 
 1. **`/openthreads`** — *as you work.* Keeps one file per project, `OPEN-THREADS.md`, of everything pending that no single session owns: ideas parked mid-session, decisions waiting on you, work no session has picked up yet, things waiting on outside parties. "Add this to the open threads" and it's parked, concretely, where the next session will see it.
 2. **`/takenotes`** — *as you work.* Harvests what a session *learned* into permanent storage (typed memory, `CLAUDE.md`, or a `docs/` file), and — the part nothing else does — goes back over what's **already** stored and corrects whatever this session made false. "Remember this" writes one memory and stops.
 3. **`/putdown`** — *to end the session* (or whenever your context window is filling up). Writes a structured handoff file: what you accomplished, what's still in flight, file paths you were mid-edit on, decisions you made and why, blockers waiting on you, and (critically) approaches you ruled out so the next session doesn't redo them. It runs `/takenotes` and `/openthreads reconcile` on the way, so anything you didn't park or note during the session is swept up before the commit and push.
 4. **`/pickup`** — *to start the next one.* Finds the most recent handoff for the current project, reads it together with the open threads, and primes the new agent with full context. Asks you to confirm before continuing — and then you're back at step 1.
+5. **`/lookback`** — *anytime.* Not a step in the cycle. Finds what was asked, said or decided in an earlier session, in this project or any other, even months back. It reads the handoffs, notes and memory the loop wrote first, then searches past Claude Code and Codex conversations, and answers with quoted lines and their source. Full docs in [lookback/README.md](lookback/README.md).
 
 `/pickup` reads what `/putdown` writes. Without `/putdown`, `/pickup` has nothing to load. Without `/pickup`, `/putdown`'s handoff sits unused. Without the other two, `/putdown` saves the session's state but not what it learned or what it left pending.
 
@@ -113,7 +115,7 @@ It also handles a single fact without ceremony: "remember I prefer tabs" takes a
 
 ### Using it with `/putdown`
 
-**With all four installed, you don't type `/takenotes` at session end — `/putdown` runs it for you.** Its Steps 2–3 invoke `/takenotes` before the handoff is written, which means everything the harvest wrote gets swept into the same commit and push at the end. That ordering is the reason it's chained rather than left to you: run them the other way round and the memory work sits uncommitted.
+**With the full set installed, you don't type `/takenotes` at session end — `/putdown` runs it for you.** Its Steps 2–3 invoke `/takenotes` before the handoff is written, which means everything the harvest wrote gets swept into the same commit and push at the end. That ordering is the reason it's chained rather than left to you: run them the other way round and the memory work sits uncommitted.
 
 ```
 /putdown
@@ -128,7 +130,7 @@ If you use Claude Code on the web, `/takenotes` also drains `.putdowns/MEMORY-IN
 
 **`/putdown` runs `/takenotes` and `/openthreads` for you.** Its Steps 2–3 invoke `/takenotes` and its Step 4.4 invokes `/openthreads reconcile`, so a single `/putdown` gets the full harvest-and-reconcile and an up-to-date backlog before pushing. It announces all three skills up front so you can see the order, and reports what each wrote on its own labelled line at the end.
 
-If `/takenotes` is missing (a partial install), `/putdown` says the set is incomplete and falls back to its own inline memory step — reduced, with no reconcile pass, but it still works. If `/openthreads` is missing it skips the reconcile and says so. Install all four to get the real thing.
+If `/takenotes` is missing (a partial install), `/putdown` says the set is incomplete and falls back to its own inline memory step — reduced, with no reconcile pass, but it still works. If `/openthreads` is missing it skips the reconcile and says so. Install all five to get the real thing.
 
 ## Benefits — how each saves context
 
@@ -181,14 +183,16 @@ It was additionally validated **behaviourally**: subagents ran it against a sand
 
 `/openthreads` passed the same benchmark at 100% / 100% on 2026-10-12 on its first pass, with the adversarial half aimed at its three neighbours (in-session tasks, durable facts, personal reminders) and at every other sense of "open" and "thread" — pull requests, Slack threads, worker threads, uncommitted files.
 
+`/lookback` passed at 100% / 100% on 2026-12-01 with three separate judges, each choosing among all five loop skills, and `/pickup` re-ran unchanged at 100% / 100% with it in the list.
+
 ## Install
 
 See the root [INSTALL.md](../../INSTALL.md). Quick version:
 
 ```bash
-# The Session Continuity Loop — all four go together:
+# The Session Continuity Loop — all five go together:
 mkdir -p ~/.claude/skills
-cp -r charles-agent-skills/claude/session-continuity/{openthreads,takenotes,putdown,pickup} ~/.claude/skills/
+cp -r charles-agent-skills/claude/session-continuity/{openthreads,takenotes,putdown,pickup,lookback} ~/.claude/skills/
 ```
 
 Then close your Claude Code window and open a fresh one.

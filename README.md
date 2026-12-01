@@ -1,6 +1,6 @@
 # charles-agent-skills
 
-Seven skills that I've built that are fundamental to my agentic workflow. Built for both **[Claude Code](https://claude.com/claude-code)** and **[OpenAI Codex](https://developers.openai.com/codex)**. Both tools use the same open [Agent Skills](https://agentskills.io/specification) format, so every skill here ships in two versions: one per tool, built from a single source so they never drift apart.
+Eight skills that I've built that are fundamental to my agentic workflow. Built for both **[Claude Code](https://claude.com/claude-code)** and **[OpenAI Codex](https://developers.openai.com/codex)**. Both tools use the same open [Agent Skills](https://agentskills.io/specification) format, so every skill here ships in two versions: one per tool, built from a single source so they never drift apart.
 
 - **Claude Code:** evaluated against Anthropic's `writing-skills` + `skill-creator` rubric, with **100% trigger accuracy** on a 20-query precision/recall benchmark per skill.
 - **Codex:** every skill tested end to end through the real Codex CLI (**42/42** checks), plus a spec check and a behavior rubric.
@@ -37,9 +37,9 @@ workspace/         the multi-project workspace pattern these skills assume
 
 Names below use Claude Code's `/name`; in Codex, type `$name`.
 
-**The Session Continuity Loop** — one folder, one set: `openthreads`, `takenotes`, `putdown` and `pickup` go together, in the order you meet them in a session. Docs: [claude/session-continuity/README.md](claude/session-continuity/README.md)
+**The Session Continuity Loop** — one folder, one set: `openthreads`, `takenotes`, `putdown` and `pickup` go together, in the order you meet them in a session, and `lookback` reaches back into any earlier session whenever you need it. Docs: [claude/session-continuity/README.md](claude/session-continuity/README.md)
 
-Without this four-skill set, an agent's working memory resets with every fresh session. These four fill the memory gap between sessions and keep that memory healthy and complete, preventing duplicated mistakes and stale knowledge. Use openthreads and takenotes during a work session as you see fit, then end every session with a putdown. Start your next session with a pickup, and never repeat yourself again.
+Without this five-skill set, an agent's working memory resets with every fresh session. These five fill the memory gap between sessions and keep that memory healthy and complete, preventing duplicated mistakes and stale knowledge. Use openthreads and takenotes during a work session as you see fit, then end every session with a putdown. Start your next session with a pickup, and never repeat yourself again. When you need something from further back, ask lookback.
 
 **`/openthreads`**
 - **What it does:** Keeps the project's living to-do list in one file: parked ideas, decisions waiting on you, work nobody has picked up yet. Finished items become a 60-day log of outcomes.
@@ -62,6 +62,11 @@ Without this four-skill set, an agent's working memory resets with every fresh s
 - **When to use it:** First thing in a new session, before any other work, so you start with the backlog and last session's state in view.
 
 The split is by lifetime: a putdown is a note to your next session and goes stale once you act on it; a takenote is a fact you keep forever; an open thread is a task that outlives any one session and becomes a one-line outcome, kept 60 days, the day it's done. `putdown` runs `takenotes` as its harvest step and `openthreads` as its reconcile step, so one command saves all three.
+
+**`/lookback`**
+- **What it does:** Finds what was asked, said or decided in an earlier session, in this project or any other, even months back. It reads the handoffs, notes and memory first, then searches past Claude Code and Codex conversations, and answers with quoted lines and where they came from.
+- **Why I built it:** The loop writes down what matters, but not everything. "Remember when I asked you to speed up the door alerts?" shouldn't depend on you recalling which project or which week.
+- **When to use it:** Any time you point back at earlier work in your own words. It isn't a step in the putdown-to-pickup cycle; it works from the past whenever you ask.
 
 **Stand-alone skills.** Three skills that work on their own, with no set to join. Pick whichever you like; each installs with one line (see Install below).
 
@@ -103,8 +108,8 @@ The guide opens with a runbook section written for a Claude agent acting on a pe
 Per unit, each line self-contained (clones to a temp folder, copies, cleans up):
 
 ```bash
-# The Session Continuity Loop (openthreads + takenotes + putdown + pickup go together):
-d=$(mktemp -d) && git clone --depth 1 https://github.com/cabaynes/charles-agent-skills.git "$d" && mkdir -p ~/.claude/skills && cp -r "$d"/claude/session-continuity/{openthreads,takenotes,putdown,pickup} ~/.claude/skills/ && rm -rf "$d"
+# The Session Continuity Loop (openthreads + takenotes + putdown + pickup + lookback go together):
+d=$(mktemp -d) && git clone --depth 1 https://github.com/cabaynes/charles-agent-skills.git "$d" && mkdir -p ~/.claude/skills && cp -r "$d"/claude/session-continuity/{openthreads,takenotes,putdown,pickup,lookback} ~/.claude/skills/ && rm -rf "$d"
 # Stand-alone, pick-and-choose:
 d=$(mktemp -d) && git clone --depth 1 https://github.com/cabaynes/charles-agent-skills.git "$d" && mkdir -p ~/.claude/skills && cp -r "$d"/claude/newproject ~/.claude/skills/ && rm -rf "$d"
 d=$(mktemp -d) && git clone --depth 1 https://github.com/cabaynes/charles-agent-skills.git "$d" && mkdir -p ~/.claude/skills && cp -r "$d"/claude/skill-dict ~/.claude/skills/ && rm -rf "$d"
@@ -116,7 +121,7 @@ Everything at once:
 ```bash
 git clone https://github.com/cabaynes/charles-agent-skills.git
 mkdir -p ~/.claude/skills
-cp -r charles-agent-skills/claude/session-continuity/{openthreads,takenotes,putdown,pickup} ~/.claude/skills/
+cp -r charles-agent-skills/claude/session-continuity/{openthreads,takenotes,putdown,pickup,lookback} ~/.claude/skills/
 cp -r charles-agent-skills/claude/{newproject,skill-dict,grill-me} ~/.claude/skills/
 ```
 
@@ -127,8 +132,8 @@ Then **close your Claude Code window and open a fresh one** so the new skills re
 Per unit, each line self-contained:
 
 ```bash
-# The Session Continuity Loop (openthreads + takenotes + putdown + pickup go together):
-d=$(mktemp -d) && git clone --depth 1 https://github.com/cabaynes/charles-agent-skills.git "$d" && mkdir -p ~/.agents/skills && cp -r "$d"/codex/{openthreads,takenotes,putdown,pickup} ~/.agents/skills/ && rm -rf "$d"
+# The Session Continuity Loop (openthreads + takenotes + putdown + pickup + lookback go together):
+d=$(mktemp -d) && git clone --depth 1 https://github.com/cabaynes/charles-agent-skills.git "$d" && mkdir -p ~/.agents/skills && cp -r "$d"/codex/{openthreads,takenotes,putdown,pickup,lookback} ~/.agents/skills/ && rm -rf "$d"
 # Stand-alone, pick-and-choose:
 d=$(mktemp -d) && git clone --depth 1 https://github.com/cabaynes/charles-agent-skills.git "$d" && mkdir -p ~/.agents/skills && cp -r "$d"/codex/newproject ~/.agents/skills/ && rm -rf "$d"
 d=$(mktemp -d) && git clone --depth 1 https://github.com/cabaynes/charles-agent-skills.git "$d" && mkdir -p ~/.agents/skills && cp -r "$d"/codex/skill-dict ~/.agents/skills/ && rm -rf "$d"
@@ -140,7 +145,7 @@ Everything at once:
 ```bash
 git clone https://github.com/cabaynes/charles-agent-skills.git
 mkdir -p ~/.agents/skills
-cp -r charles-agent-skills/codex/{grill-me,newproject,openthreads,pickup,putdown,skill-dict,takenotes} ~/.agents/skills/
+cp -r charles-agent-skills/codex/{grill-me,lookback,newproject,openthreads,pickup,putdown,skill-dict,takenotes} ~/.agents/skills/
 ```
 
 Then start a **new chat** (`/new` in the CLI, `Cmd+N` in the app) and run them as `$putdown`, `$pickup`, and so on.
@@ -168,6 +173,7 @@ These aren't just "skills I wrote" — each was scored against an 18-rule rubric
 | `/takenotes` | 10/10 | 10/10 | 2026-08-03 |
 | `/grill-me` | 10/10 (post-revision) | 10/10 | 2026-09-08 |
 | `/openthreads` | 10/10 | 10/10 | 2026-10-12 |
+| `/lookback` | 10/10 | 10/10 | 2026-12-01 |
 
 `/takenotes` also went through a second, different kind of validation: subagents **executed** it against a sandbox seeded with a deliberately poisoned memory, over two rounds that found and closed ten defects — and again on 2026-09-25 against a memory that claimed a fix nobody had ever run (0.8.0). Trigger accuracy measures whether a skill *fires at the right time*; that measures whether it *does the right thing once it fires*. Both are in [eval-results.md](eval-results.md).
 

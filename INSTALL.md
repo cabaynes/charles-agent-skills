@@ -1,6 +1,6 @@
 # Install
 
-Install any combination of the seven skills in this repo. They're all standalone except for the **Session Continuity Loop** (`/openthreads` + `/takenotes` + `/putdown` + `/pickup`), which always goes in together.
+Install any combination of the eight skills in this repo. They're all standalone except for the **Session Continuity Loop** (`/openthreads` + `/takenotes` + `/putdown` + `/pickup` + `/lookback`), which always goes in together.
 
 **Using OpenAI Codex?** Skip to [Using OpenAI Codex instead (or as well)](#using-openai-codex-instead-or-as-well); the same install rule applies. Everything between here and that section is for Claude Code, installing from `claude/`.
 
@@ -8,14 +8,14 @@ Install any combination of the seven skills in this repo. They're all standalone
 
 You need Claude Code installed. User-scope skills live at `~/.claude/skills/<name>/SKILL.md` and are auto-discovered on session start.
 
-## 1. The Session Continuity Loop: `/openthreads` + `/takenotes` + `/putdown` + `/pickup`
+## 1. The Session Continuity Loop: `/openthreads` + `/takenotes` + `/putdown` + `/pickup` + `/lookback`
 
-These four go together, in the order you meet them in a session: park work and notes as you go, put the session down, pick it back up. `/pickup` reads the handoff files that `/putdown` writes, `/putdown` runs `/takenotes` as its harvest step and `/openthreads` as its reconcile step, and `/pickup` reads the `OPEN-THREADS.md` that `/openthreads` keeps. So one `/putdown` saves the session *state* (for the next session), the session *knowledge* (for good), and the project's *backlog* (until each item is done).
+These five go together. Four are in the order you meet them in a session: park work and notes as you go, put the session down, pick it back up. The fifth, `/lookback`, isn't a step in that cycle; it searches the past whenever you point back at earlier work. `/pickup` reads the handoff files that `/putdown` writes, `/putdown` runs `/takenotes` as its harvest step and `/openthreads` as its reconcile step, and `/pickup` reads the `OPEN-THREADS.md` that `/openthreads` keeps. So one `/putdown` saves the session *state* (for the next session), the session *knowledge* (for good), and the project's *backlog* (until each item is done). `/lookback` reads what those wrote, then searches your past Claude Code and Codex conversations for what they didn't.
 
-One line, works on a fresh machine (clones to a temp folder, copies the four, cleans up):
+One line, works on a fresh machine (clones to a temp folder, copies the five, cleans up):
 
 ```bash
-d=$(mktemp -d) && git clone --depth 1 https://github.com/cabaynes/charles-agent-skills.git "$d" && mkdir -p ~/.claude/skills && cp -r "$d"/claude/session-continuity/{openthreads,takenotes,putdown,pickup} ~/.claude/skills/ && rm -rf "$d"
+d=$(mktemp -d) && git clone --depth 1 https://github.com/cabaynes/charles-agent-skills.git "$d" && mkdir -p ~/.claude/skills && cp -r "$d"/claude/session-continuity/{openthreads,takenotes,putdown,pickup,lookback} ~/.claude/skills/ && rm -rf "$d"
 ```
 
 Or, if you'd rather keep a clone around (for several units, or to symlink later):
@@ -23,13 +23,13 @@ Or, if you'd rather keep a clone around (for several units, or to symlink later)
 ```bash
 git clone https://github.com/cabaynes/charles-agent-skills.git
 mkdir -p ~/.claude/skills
-cp -r charles-agent-skills/claude/session-continuity/{openthreads,takenotes,putdown,pickup} ~/.claude/skills/
+cp -r charles-agent-skills/claude/session-continuity/{openthreads,takenotes,putdown,pickup,lookback} ~/.claude/skills/
 ```
 
-That copies all four skill folders into `~/.claude/skills/` in one command. Verify:
+That copies all five skill folders into `~/.claude/skills/` in one command. Verify:
 
 ```bash
-ls ~/.claude/skills/{openthreads,takenotes,putdown,pickup}/SKILL.md
+ls ~/.claude/skills/{openthreads,takenotes,putdown,pickup,lookback}/SKILL.md
 ```
 
 **If one is missing, `/putdown` still works:** without `/takenotes` it says the set is incomplete and falls back to a reduced memory step, with no check of what's already stored; without `/openthreads` it skips the reconcile step and says so. Install the full set to get the real thing. `/takenotes` ("remember this", "save what we learned") and `/openthreads` ("add this to the open threads", "what's still open") can also be run on their own mid-session.
@@ -114,7 +114,7 @@ Run the unit's install line again: `cp -r` into a folder that already exists ove
 rm -rf ~/.claude/skills/grill-me && d=$(mktemp -d) && git clone --depth 1 https://github.com/cabaynes/charles-agent-skills.git "$d" && mkdir -p ~/.claude/skills && cp -r "$d"/claude/grill-me ~/.claude/skills/ && rm -rf "$d"
 ```
 
-For the loop, remove all four: `rm -rf ~/.claude/skills/{openthreads,takenotes,putdown,pickup}`. Codex installs live in `~/.agents/skills/` instead; same idea. Symlinked installs (next section) update with `git pull` instead.
+For the loop, remove all five: `rm -rf ~/.claude/skills/{openthreads,takenotes,putdown,pickup,lookback}`. Codex installs live in `~/.agents/skills/` instead; same idea. Symlinked installs (next section) update with `git pull` instead.
 
 ## Symlink vs. copy
 
@@ -127,7 +127,7 @@ The instructions above use `cp -r` (copy). The alternative is `ln -s` (symlink) 
 **Symlink:**
 ```bash
 # Example for the Session Continuity Loop:
-for s in openthreads takenotes putdown pickup; do
+for s in openthreads takenotes putdown pickup lookback; do
   ln -s "$(pwd)/charles-agent-skills/claude/session-continuity/$s" ~/.claude/skills/$s
 done
 ```
@@ -163,7 +163,7 @@ Export it in your shell rc so it persists across sessions (see step 2 above).
 
 ## Using OpenAI Codex instead (or as well)
 
-All seven skills also ship a **Codex version** in [`codex/`](codex/). Codex uses the same open
+All eight skills also ship a **Codex version** in [`codex/`](codex/). Codex uses the same open
 [Agent Skills](https://agentskills.io/specification) format, so these are the same skills with the
 Claude-only parts swapped for Codex equivalents. They're generated, not hand-copied, so the two
 versions can't drift. See [MAINTAINING.md](MAINTAINING.md#codex-versions).
@@ -172,22 +172,22 @@ Per unit, each line self-contained:
 
 ```bash
 # The Session Continuity Loop (always together):
-d=$(mktemp -d) && git clone --depth 1 https://github.com/cabaynes/charles-agent-skills.git "$d" && mkdir -p ~/.agents/skills && cp -r "$d"/codex/{openthreads,takenotes,putdown,pickup} ~/.agents/skills/ && rm -rf "$d"
+d=$(mktemp -d) && git clone --depth 1 https://github.com/cabaynes/charles-agent-skills.git "$d" && mkdir -p ~/.agents/skills && cp -r "$d"/codex/{openthreads,takenotes,putdown,pickup,lookback} ~/.agents/skills/ && rm -rf "$d"
 # Stand-alone, pick any:
 d=$(mktemp -d) && git clone --depth 1 https://github.com/cabaynes/charles-agent-skills.git "$d" && mkdir -p ~/.agents/skills && cp -r "$d"/codex/newproject ~/.agents/skills/ && rm -rf "$d"
 d=$(mktemp -d) && git clone --depth 1 https://github.com/cabaynes/charles-agent-skills.git "$d" && mkdir -p ~/.agents/skills && cp -r "$d"/codex/skill-dict ~/.agents/skills/ && rm -rf "$d"
 d=$(mktemp -d) && git clone --depth 1 https://github.com/cabaynes/charles-agent-skills.git "$d" && mkdir -p ~/.agents/skills && cp -r "$d"/codex/grill-me ~/.agents/skills/ && rm -rf "$d"
 ```
 
-Or all seven from one clone:
+Or all eight from one clone:
 
 ```bash
 git clone https://github.com/cabaynes/charles-agent-skills.git
 mkdir -p ~/.agents/skills
-cp -r charles-agent-skills/codex/{grill-me,newproject,openthreads,pickup,putdown,skill-dict,takenotes} ~/.agents/skills/
+cp -r charles-agent-skills/codex/{grill-me,lookback,newproject,openthreads,pickup,putdown,skill-dict,takenotes} ~/.agents/skills/
 ```
 
-The same install rule applies: `putdown`, `pickup`, `takenotes` and `openthreads` go together. Start a new Codex
+The same install rule applies: `putdown`, `pickup`, `takenotes`, `openthreads` and `lookback` go together. Start a new Codex
 chat afterwards so the skills register.
 
 | | Claude Code | Codex |
@@ -213,7 +213,7 @@ chat afterwards so the skills register.
 ## Uninstall
 
 ```bash
-rm -rf ~/.claude/skills/{openthreads,takenotes,putdown,pickup,newproject,skill-dict,grill-me}
+rm -rf ~/.claude/skills/{openthreads,takenotes,putdown,pickup,lookback,newproject,skill-dict,grill-me}
 rm -f ~/CLAUDE/scripts/fanout-memory.sh   # only if you installed the workspace pattern; leaves your memory symlinks in place
 ```
 

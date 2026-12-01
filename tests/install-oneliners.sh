@@ -5,18 +5,18 @@
 set -u
 REPO=https://github.com/cabaynes/charles-agent-skills.git
 LINES=(
-"d=\$(mktemp -d) && git clone --depth 1 $REPO \"\$d\" && mkdir -p ~/.claude/skills && cp -r \"\$d\"/claude/session-continuity/{openthreads,takenotes,putdown,pickup} ~/.claude/skills/ && rm -rf \"\$d\""
+"d=\$(mktemp -d) && git clone --depth 1 $REPO \"\$d\" && mkdir -p ~/.claude/skills && cp -r \"\$d\"/claude/session-continuity/{openthreads,takenotes,putdown,pickup,lookback} ~/.claude/skills/ && rm -rf \"\$d\""
 "d=\$(mktemp -d) && git clone --depth 1 $REPO \"\$d\" && mkdir -p ~/.claude/skills && cp -r \"\$d\"/claude/newproject ~/.claude/skills/ && rm -rf \"\$d\""
 "d=\$(mktemp -d) && git clone --depth 1 $REPO \"\$d\" && mkdir -p ~/.claude/skills && cp -r \"\$d\"/claude/skill-dict ~/.claude/skills/ && rm -rf \"\$d\""
 "d=\$(mktemp -d) && git clone --depth 1 $REPO \"\$d\" && mkdir -p ~/.claude/skills && cp -r \"\$d\"/claude/grill-me ~/.claude/skills/ && rm -rf \"\$d\""
-"d=\$(mktemp -d) && git clone --depth 1 $REPO \"\$d\" && mkdir -p ~/.agents/skills && cp -r \"\$d\"/codex/{openthreads,takenotes,putdown,pickup} ~/.agents/skills/ && rm -rf \"\$d\""
+"d=\$(mktemp -d) && git clone --depth 1 $REPO \"\$d\" && mkdir -p ~/.agents/skills && cp -r \"\$d\"/codex/{openthreads,takenotes,putdown,pickup,lookback} ~/.agents/skills/ && rm -rf \"\$d\""
 "d=\$(mktemp -d) && git clone --depth 1 $REPO \"\$d\" && mkdir -p ~/.agents/skills && cp -r \"\$d\"/codex/newproject ~/.agents/skills/ && rm -rf \"\$d\""
 "d=\$(mktemp -d) && git clone --depth 1 $REPO \"\$d\" && mkdir -p ~/.agents/skills && cp -r \"\$d\"/codex/skill-dict ~/.agents/skills/ && rm -rf \"\$d\""
 "d=\$(mktemp -d) && git clone --depth 1 $REPO \"\$d\" && mkdir -p ~/.agents/skills && cp -r \"\$d\"/codex/grill-me ~/.agents/skills/ && rm -rf \"\$d\""
 )
-EXPECT=(claude/skills/openthreads claude/skills/takenotes claude/skills/putdown claude/skills/pickup
+EXPECT=(claude/skills/openthreads claude/skills/takenotes claude/skills/putdown claude/skills/pickup claude/skills/lookback
         claude/skills/newproject claude/skills/skill-dict claude/skills/grill-me
-        agents/skills/openthreads agents/skills/takenotes agents/skills/putdown agents/skills/pickup
+        agents/skills/openthreads agents/skills/takenotes agents/skills/putdown agents/skills/pickup agents/skills/lookback
         agents/skills/newproject agents/skills/skill-dict agents/skills/grill-me)
 fail=0
 for shell in bash zsh; do

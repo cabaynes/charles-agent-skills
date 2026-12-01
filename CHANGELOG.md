@@ -2,6 +2,36 @@
 
 All notable changes to this project will be documented here. Format roughly follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.12.0] — 2026-12-01
+
+### Added
+
+- **lookback**, the fifth Session Continuity Loop skill, for Claude Code and Codex. Say "remember when I asked you to
+  speed up the door alerts?" and it finds the earlier session, in this project or any other, even months back. It reads
+  the handoffs, notes and memory the loop already wrote first, and only then searches past Claude Code and Codex
+  conversations, answering with quoted lines and their source (a file path, or the date, project and session id). It
+  isn't a step in the putdown-to-pickup cycle; it works from the past whenever asked.
+- **lookback/scripts/sessions.py**, the search it runs: lists and searches both tools' saved conversations with literal
+  case-insensitive matching, local-time dates, a rebuildable cache, and no writes outside the cache. It skips scripted
+  runs and the running session by default and fails soft on a bad line or an unreadable history.
+- **Trigger eval:** `/lookback` scores 10/10 precision and 10/10 recall with all three judges, each choosing among
+  all five loop skills; `/pickup` re-run with lookback in the list is unchanged at 10/10 and 10/10.
+
+### Changed
+
+- **build-codex.py** carries a skill's `scripts/` folder into the Codex build.
+- **tests/codex/run_tests.py** gains a lookback scenario, an ephemeral flag, and anchored 429 (usage limit) detection,
+  so a rate-limit message in a skill's own output isn't mistaken for the run being blocked.
+- **tests/codex/lookback_autofire.py** measures whether lookback fires on its own from plain phrasing.
+- Docs and install lines now list five loop skills instead of four: `README.md`, `INSTALL.md`,
+  `claude/session-continuity/README.md`, `workspace/README.md`, `tests/install-oneliners.sh`.
+
+### Pending
+
+- The Codex end-to-end suite and the Codex auto-fire measurement for lookback are waiting on a rerun: Codex returned
+  429 (usage limit) during this release. The 42/42 figure covers the original four loop skills and the three
+  stand-alone skills only.
+
 ## [0.11.15] — 2026-11-30
 
 ### Fixed

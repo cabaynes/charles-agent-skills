@@ -1,6 +1,6 @@
 # A multi-project workspace for Claude Code
 
-The four day-to-day skills in this repo work on any single project folder. They work best on a **workspace**: one root folder, one subfolder per project, and shared memory that follows you between them. This page is the copy-and-paste setup for that layout. Terminal blocks are marked **Terminal**; prompt blocks are pasted into Claude Code.
+The five day-to-day skills in this repo work on any single project folder. They work best on a **workspace**: one root folder, one subfolder per project, and shared memory that follows you between them. This page is the copy-and-paste setup for that layout. Terminal blocks are marked **Terminal**; prompt blocks are pasted into Claude Code.
 
 Time to a working setup: about twenty minutes. Assumes macOS and a fresh Claude Code install; the shell steps also work on Linux.
 
@@ -28,13 +28,13 @@ The workspace fixes both:
 
 - One root folder, `~/CLAUDE`, with a short **umbrella** `CLAUDE.md` that lists your projects and the house rules. Every project is a subfolder with its own `CLAUDE.md`. Open a project and Claude sees the umbrella rules plus that project's rules, and nothing from the other projects.
 - The root folder's memory directory is the **hub**. Anything universal (who you are, how you like Claude to work) lives there once, and `fanout-memory.sh` symlinks it into each project's memory. Edit it once, every project sees it. Project-specific memory stays in the project.
-- The five skills run the day-to-day: `/newproject` builds a subfolder with all of this wired up, `/putdown` saves a handoff at the end of a session and pushes to GitHub, `/pickup` reloads it in the next session, `/takenotes` files anything you say "remember this" about into the right memory, hub or project, and `/openthreads` keeps each project's to-do list (`OPEN-THREADS.md`) that `/putdown` reconciles and `/pickup` reads. `/takenotes` detects the symlinks on its own; nothing else needs configuring.
+- The six skills run the day-to-day: `/newproject` builds a subfolder with all of this wired up, `/putdown` saves a handoff at the end of a session and pushes to GitHub, `/pickup` reloads it in the next session, `/takenotes` files anything you say "remember this" about into the right memory, hub or project, `/openthreads` keeps each project's to-do list (`OPEN-THREADS.md`) that `/putdown` reconciles and `/pickup` reads, and `/lookback` finds what was said or decided in any earlier session, in any project. `/takenotes` detects the symlinks on its own; nothing else needs configuring.
 
 ## What you end up with
 
 ```
 ~/.claude/CLAUDE.md                                   global rules for every folder on the machine (optional)
-~/.claude/skills/{newproject,openthreads,takenotes,putdown,pickup}/
+~/.claude/skills/{newproject,openthreads,takenotes,putdown,pickup,lookback}/
 ~/.claude/projects/-Users-<you>-CLAUDE/memory/         the HUB: user_profile.md, feedback_*.md, MEMORY.md
 ~/.claude/projects/-Users-<you>-CLAUDE-recipes/memory/ one project's memory, with symlinks back to the hub
 ~/CLAUDE/CLAUDE.md                                    umbrella: project list + house rules
@@ -74,7 +74,7 @@ Skills have to exist **before** Claude Code starts, so this step is Terminal, no
 ```
 mkdir -p ~/CLAUDE/scripts ~/CLAUDE/docs ~/.claude/skills
 cd /tmp && rm -rf charles-agent-skills && git clone https://github.com/cabaynes/charles-agent-skills.git
-cp -r charles-agent-skills/claude/session-continuity/{openthreads,takenotes,putdown,pickup} ~/.claude/skills/
+cp -r charles-agent-skills/claude/session-continuity/{openthreads,takenotes,putdown,pickup,lookback} ~/.claude/skills/
 cp -r charles-agent-skills/claude/newproject ~/.claude/skills/
 cp charles-agent-skills/workspace/fanout-memory.sh ~/CLAUDE/scripts/ && chmod +x ~/CLAUDE/scripts/fanout-memory.sh
 if [ ! -f ~/CLAUDE/CLAUDE.md ]; then cp charles-agent-skills/workspace/CLAUDE.md.template ~/CLAUDE/CLAUDE.md; fi
@@ -83,7 +83,7 @@ export WORKSPACE_DIR=~/CLAUDE
 ls ~/.claude/skills ~/CLAUDE ~/CLAUDE/scripts
 ```
 
-You should see five skill folders (`newproject`, `openthreads`, `pickup`, `putdown`, `takenotes`), a `CLAUDE.md` in `~/CLAUDE`, and `fanout-memory.sh` in `~/CLAUDE/scripts`. The `WORKSPACE_DIR` line tells `/newproject` where the workspace lives so it never asks. If your shell is bash, use `~/.bashrc` instead of `~/.zshrc`.
+You should see six skill folders (`newproject`, `lookback`, `openthreads`, `pickup`, `putdown`, `takenotes`), a `CLAUDE.md` in `~/CLAUDE`, and `fanout-memory.sh` in `~/CLAUDE/scripts`. The `WORKSPACE_DIR` line tells `/newproject` where the workspace lives so it never asks. If your shell is bash, use `~/.bashrc` instead of `~/.zshrc`.
 
 Open `~/CLAUDE` in your editor and start Claude Code. Every prompt below is pasted into that Claude Code window.
 
@@ -154,14 +154,14 @@ Create ~/.claude/CLAUDE.md, my global Claude Code instructions that apply in eve
 Private repos can carry copies of the session skills at `.claude/skills/` so a web session can `/putdown` and `/pickup` too. `/newproject` seeds those copies automatically **if** a source folder exists. One Terminal line sets that up (this is a Terminal command, not a prompt):
 
 ```
-mkdir -p ~/CLAUDE/scripts/web-skills && cp -r ~/.claude/skills/{openthreads,takenotes,putdown,pickup} ~/CLAUDE/scripts/web-skills/ && ls ~/CLAUDE/scripts/web-skills
+mkdir -p ~/CLAUDE/scripts/web-skills && cp -r ~/.claude/skills/{openthreads,takenotes,putdown,pickup,lookback} ~/CLAUDE/scripts/web-skills/ && ls ~/CLAUDE/scripts/web-skills
 ```
 
 Do this before running `/newproject` for the first time if you want it from day one; projects created earlier can get the copies by hand later.
 
 ## The daily rhythm
 
-Once set up, the whole system runs on five habits:
+Once set up, the whole system runs on six habits:
 
 | When | You type | What happens |
 |---|---|---|
@@ -169,6 +169,7 @@ Once set up, the whole system runs on five habits:
 | Mid-session, something worth keeping | `remember that ...` or `/takenotes` | Files it into project memory, or the hub if it applies everywhere, and fixes anything stored that has gone stale |
 | Mid-session, something for later | `add this to the open threads ...` or `/openthreads` | Parks it in the project's `OPEN-THREADS.md`; `what's still open` lists it, `mark X done` deletes it |
 | Wrapping up, or context feels full | `/putdown` | Runs takenotes, writes the handoff, reconciles the open threads, commits and pushes |
+| Mid-session, something from an earlier session | `remember when I asked you to ...` or `/lookback` | Searches the handoffs, notes and memory, then past conversations, and answers with quoted lines and their source |
 | Starting something new | `/newproject <name>` | Folder, CLAUDE.md, memory dir with hub symlinks, git, GitHub, umbrella entry |
 
 A prompt for a universal rule at any time:

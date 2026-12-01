@@ -1,8 +1,13 @@
+import contextlib
+import io
 import json
 import os
+import subprocess
 import tempfile
+import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import sessions
 
@@ -458,6 +463,231 @@ class CodexReaderTests(unittest.TestCase):
         sub = list(cache.iterdir())
         self.assertRegex(sub[0].name, r"^codex-[0-9a-f]{8}$")
         self.assertTrue((sub[0] / "t1.jsonl").exists())
+
+
+class CommandTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        base = Path(self.tmp.name)
+        self.claude, self.home, self.cache = base / "projects", base / "codex", base / "cache"
+        env = {"LOOKBACK_CLAUDE_DIR": str(self.claude), "CODEX_HOME": str(self.home),
+               "LOOKBACK_CACHE_DIR": str(self.cache)}
+        patcher = mock.patch.dict(os.environ, env)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        for name in ("CLAUDE_CODE_SESSION_ID", "CODEX_THREAD_ID", "CODEX_SESSION_ID"):
+            os.environ.pop(name, None)
+
+    def set_tz(self, name):
+        old = os.environ.get("TZ")
+        os.environ["TZ"] = name
+        time.tzset()
+
+        def restore():
+            if old is None:
+                os.environ.pop("TZ", None)
+            else:
+                os.environ["TZ"] = old
+            time.tzset()
+        self.addCleanup(restore)
+
+    def add(self, sid, msgs, cwd="/work/proj", **kw):
+        """msgs: [(who, text, ts)] written as one Claude session."""
+        recs = [(user if who == "you" else agent)(text, timestamp=ts, cwd=cwd)
+                for who, text, ts in msgs]
+        return fake_claude(self.claude, "p", sid, recs, **kw)
+
+    def search(self, terms, scope="all", since=None, until=None, limit=10, scripted=False):
+        return sessions.search(terms, scope, since, until, limit, scripted)
+
+    def run_cli(self, *argv):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            try:
+                code = sessions.main(list(argv))
+            except SystemExit as e:
+                code = e.code
+        return code or 0, out.getvalue(), err.getvalue()
+
+    def test_all_terms_required_and_ranked(self):
+        self.add("s1", [("you", "alpha beta", "2026-01-01T10:00:00Z"),
+                        ("you", "alpha beta alpha", "2026-01-02T10:00:00Z"),
+                        ("you", "alpha beta", "2026-01-03T10:00:00Z"),
+                        ("you", "alpha only", "2026-01-04T10:00:00Z")])
+        hits, fallback = self.search(["Alpha", "beta"])
+        self.assertFalse(fallback)
+        self.assertEqual([(h["date"], h["score"]) for h in hits],
+                         [("2026-01-02", 3), ("2026-01-03", 2), ("2026-01-01", 2)])
+        self.assertEqual((hits[0]["tool"], hits[0]["project"], hits[0]["id"], hits[0]["who"],
+                          hits[0]["n"]), ("claude", "proj", "s1", "you", 2))
+        self.assertEqual(len(self.search(["alpha", "beta"], limit=1)[0]), 1)
+
+    def test_any_term_fallback(self):
+        self.add("s1", [("you", "alpha here", "2026-01-01T10:00:00Z"),
+                        ("agent", "beta there", "2026-01-02T10:00:00Z")])
+        hits, fallback = self.search(["alpha", "beta"])
+        self.assertTrue(fallback)
+        self.assertEqual(len(hits), 2)
+        code, out, _ = self.run_cli("search", "alpha", "beta", "--project", "all")
+        self.assertEqual(code, 0)
+        self.assertEqual(out.splitlines()[0],
+                         "(no message has all terms; showing any-term matches)")
+
+    def test_terms_are_literal(self):
+        self.add("s1", [("you", "run $(date) now", "2026-01-01T10:00:00Z"),
+                        ("you", "run date now", "2026-01-02T10:00:00Z"),
+                        ("you", "C++ and [x] done", "2026-01-03T10:00:00Z")])
+        self.assertEqual([h["n"] for h in self.search(["$(date"])[0]], [1])
+        self.assertEqual([h["n"] for h in self.search(["c++"])[0]], [3])
+        self.assertEqual([h["n"] for h in self.search(["[x]"])[0]], [3])
+        self.assertEqual(self.search([".*"])[0], [])
+
+    def test_project_key_subdir_and_worktree(self):
+        self.assertEqual(sessions.project_key("/x/proj/.claude/worktrees/feat"),
+                         sessions.project_key("/x/Proj"))
+        self.assertEqual(sessions.project_key("/x/proj/.codex/worktrees/a/"), "/x/proj")
+        self.assertEqual(sessions.project_key("/x/Proj/"), "/x/proj")
+        repo = Path(self.tmp.name) / "repo"
+        (repo / "sub" / "deep").mkdir(parents=True)
+        subprocess.run(["git", "init", "-q", str(repo)], check=True)
+        want = sessions.project_key(os.path.realpath(repo))
+        self.assertEqual(sessions.current_key(str(repo / "sub" / "deep")), want)
+        plain = Path(self.tmp.name) / "plain"
+        plain.mkdir()
+        self.assertEqual(sessions.current_key(str(plain)), sessions.project_key(str(plain)))
+
+    def test_project_scope_includes_subfolders_and_worktrees(self):
+        self.add("a", [("you", "needle", "2026-01-01T10:00:00Z")], cwd="/x/Proj")
+        self.add("b", [("you", "needle", "2026-01-01T10:00:00Z")], cwd="/x/proj/sub")
+        self.add("c", [("you", "needle", "2026-01-01T10:00:00Z")],
+                 cwd="/x/proj/.claude/worktrees/feat")
+        self.add("d", [("you", "needle", "2026-01-01T10:00:00Z")], cwd="/x/projother")
+        ids = lambda scope: sorted(h["id"] for h in self.search(["needle"], scope)[0])
+        self.assertEqual(ids("/x/proj"), ["a", "b", "c"])
+        self.assertEqual(ids("proj"), ["a", "c"])
+        self.assertEqual(ids("all"), ["a", "b", "c", "d"])
+        self.assertEqual(sorted(h["id"] for h in sessions.search(
+            ["needle"], "all", None, None, 10, False, exclude="/x/proj")[0]), ["d"])
+
+    def test_searches_both_tools(self):
+        self.add("cl", [("you", "needle in claude", "2026-01-01T10:00:00Z")])
+        fake_codex_rollout(self.home, "cx1", items=[cx_msg("user", "needle in codex")])
+        hits, _ = self.search(["needle"])
+        self.assertEqual(sorted((h["tool"], h["id"]) for h in hits),
+                         [("claude", "cl"), ("codex", "cx1")])
+        code, out, _ = self.run_cli("search", "needle", "--project", "all")
+        self.assertEqual(code, 0)
+        self.assertIn("2026-11-12 · codex · proj · cx1 · you #1 · ", out)
+        self.assertIn("2026-01-01 · claude · proj · cl · you #1 · ", out)
+
+    def test_scripted_excluded_unless_flag(self):
+        self.add("s1", [("you", "needle", "2026-01-01T10:00:00Z")], entrypoint="sdk-cli")
+        fake_codex_rollout(self.home, "cx", source="exec", items=[cx_msg("user", "needle")])
+        self.assertEqual(self.search(["needle"])[0], [])
+        self.assertEqual(len(self.search(["needle"], scripted=True)[0]), 2)
+        self.assertEqual(self.run_cli("search", "needle", "--project", "all")[1], "")
+        out = self.run_cli("search", "needle", "--project", "all", "--include-scripted")[1]
+        self.assertEqual(len(out.splitlines()), 2)
+
+    def test_excludes_running_claude_session(self):
+        self.add("run1", [("you", "needle", "2026-01-01T10:00:00Z")])
+        self.add("old1", [("you", "needle", "2026-01-01T10:00:00Z")])
+        os.environ["CLAUDE_CODE_SESSION_ID"] = "run1"
+        self.assertEqual([h["id"] for h in self.search(["needle"])[0]], ["old1"])
+        self.assertEqual(self.run_cli("show", "run1", "--around", "1")[0], 1)
+
+    def test_excludes_running_codex_thread(self):
+        # CODEX_THREAD_ID (and CODEX_SESSION_ID) carry the running thread's id
+        fake_codex_rollout(self.home, "thr-run", items=[cx_msg("user", "needle")])
+        fake_codex_rollout(self.home, "thr-old", items=[cx_msg("user", "needle")])
+        os.environ["CODEX_THREAD_ID"] = "thr-run"
+        self.assertEqual([h["id"] for h in self.search(["needle"])[0]], ["thr-old"])
+        del os.environ["CODEX_THREAD_ID"]
+        os.environ["CODEX_SESSION_ID"] = "thr-old"
+        self.assertEqual([h["id"] for h in self.search(["needle"])[0]], ["thr-run"])
+
+    def test_dates_are_local(self):
+        self.set_tz("America/Los_Angeles")
+        self.add("s1", [("you", "needle", "2026-11-01T06:30:00Z")])
+        hits, _ = self.search(["needle"], until="2026-10-31")
+        self.assertEqual([h["date"] for h in hits], ["2026-10-31"])
+        self.assertEqual(self.search(["needle"], since="2026-11-01")[0], [])
+        self.assertEqual(len(self.search(["needle"], since="2026-10-31", until="2026-10-31")[0]), 1)
+        out = self.run_cli("search", "needle", "--project", "all", "--until", "2026-10-31")[1]
+        self.assertTrue(out.startswith("2026-10-31 · "))
+        self.assertEqual(self.run_cli("show", "s1", "--around", "1")[1].splitlines()[0],
+                         "#1 · you · 2026-10-31 23:30")
+
+    def test_excerpt_is_short(self):
+        self.add("s1", [("you", "x" * 25000 + " Needle " + "y\n\n  z" * 8000,
+                         "2026-01-01T10:00:00Z")])
+        hit = self.search(["needle"])[0][0]
+        self.assertLessEqual(len(hit["excerpt"]), 220)
+        self.assertIn("Needle", hit["excerpt"])
+        self.assertTrue(hit["excerpt"].startswith("…") and hit["excerpt"].endswith("…"))
+        self.assertNotIn("\n", hit["excerpt"])
+
+    def test_show_window_and_cap(self):
+        self.add("s1", [("you" if i % 2 else "agent", "msg%d" % i, "2026-01-01T10:00:00Z")
+                        for i in range(1, 9)] + [("you", "z" * 5000, "2026-01-01T10:00:00Z")])
+        self.assertEqual([m["n"] for m in sessions.show("s1", 5, 2, 1)], [3, 4, 5, 6])
+        self.assertEqual([m["n"] for m in sessions.show("s1", 1, 3, 3)], [1, 2, 3, 4])
+        code, out, _ = self.run_cli("show", "s1", "--around", "9", "--before", "0")
+        self.assertEqual(code, 0)
+        self.assertIn("#9 · you · 2026-01-01", out)
+        self.assertTrue(out.rstrip().endswith("z" * 1500 + " … (+3500 chars)"))
+
+    def test_show_ambiguous_prefix_exits_2(self):
+        self.add("abc111", [("you", "one", "2026-01-01T10:00:00Z")])
+        self.add("abc222", [("you", "two", "2026-01-01T10:00:00Z")], entrypoint="sdk-cli")
+        code, out, err = self.run_cli("show", "abc", "--around", "1")
+        self.assertEqual(code, 2)
+        self.assertIn("abc111", out + err)
+        self.assertIn("abc222", out + err)  # scripted ids resolve too
+        self.assertEqual(self.run_cli("show", "abc2", "--around", "1")[0], 0)
+        code, _, err = self.run_cli("show", "zzz", "--around", "1")
+        self.assertEqual(code, 1)
+        self.assertEqual(len(err.splitlines()), 1)
+
+    def test_projects_existing_deduped_newest_first(self):
+        base = Path(self.tmp.name)
+        repo, other = base / "repo", base / "other"
+        (repo / "sub").mkdir(parents=True)
+        other.mkdir()
+        subprocess.run(["git", "init", "-q", str(repo)], check=True)
+        self.add("a", [("you", "x", "2026-03-01T10:00:00Z")], cwd=str(repo))
+        self.add("b", [("you", "x", "2026-03-05T10:00:00Z")], cwd=str(repo / "sub"))
+        self.add("c", [("you", "x", "2026-02-01T10:00:00Z")], cwd=str(other))
+        self.add("d", [("you", "x", "2026-04-01T10:00:00Z")], cwd=str(base / "gone"))
+        self.add("e", [("you", "x", "2026-05-01T10:00:00Z")], cwd=str(other), entrypoint="sdk-cli")
+        self.add("f", [("you", "x", "2026-01-01T10:00:00Z")],
+                 cwd=str(repo) + "/.claude/worktrees/feat")
+        self.assertEqual(sessions.projects(),
+                         [(os.path.realpath(repo), "2026-03-05"), (str(other), "2026-02-01")])
+        code, out, _ = self.run_cli("projects")
+        self.assertEqual(out.splitlines()[0], "2026-03-05  %s" % os.path.realpath(repo))
+
+    def test_oldest_per_tool(self):
+        self.add("a", [("you", "x", "2026-03-01T10:00:00Z")])
+        self.add("b", [("you", "x", "2026-01-15T10:00:00Z")])
+        self.add("c", [("you", "x", "2025-12-01T10:00:00Z")], entrypoint="sdk-cli")
+        self.assertEqual(sessions.oldest(), {"claude": "2026-01-15"})
+        fake_codex_rollout(self.home, "cx", items=[cx_msg("user", "q", "2026-02-02T10:00:00Z")])
+        self.assertEqual(sessions.oldest(), {"claude": "2026-01-15", "codex": "2026-02-02"})
+        code, out, _ = self.run_cli("oldest")
+        self.assertEqual(out.splitlines(), ["claude 2026-01-15", "codex 2026-02-02"])
+
+    def test_cli_default_sections(self):
+        cwd = os.getcwd()
+        self.add("here", [("you", "needle", "2026-01-01T10:00:00Z")], cwd=cwd)
+        self.add("away", [("you", "needle", "2026-01-02T10:00:00Z")], cwd="/elsewhere/x")
+        code, out, _ = self.run_cli("search", "needle")
+        lines = out.splitlines()
+        self.assertEqual(lines[0], "== this project ==")
+        self.assertIn(" · here · you #1 · ", lines[1])
+        self.assertEqual(lines[2], "== other projects ==")
+        self.assertIn(" · away · you #1 · ", lines[3])
 
 
 if __name__ == "__main__":

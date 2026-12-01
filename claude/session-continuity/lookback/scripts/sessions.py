@@ -1,11 +1,13 @@
 """lookback: read past Claude Code (and Codex) conversations. Standard library only."""
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
 import os
 import re
 import sqlite3
+import subprocess
 import sys
 import tempfile
 from contextlib import closing
@@ -340,3 +342,277 @@ def codex_sessions(home: Path, cache_dir: Path | None) -> Iterator[Session]:
         yield session
     if history_failed:
         warn_unreadable("codex", home)
+
+
+# ---- search layer ----
+
+_WORKTREE_TAIL = re.compile(r"/\.(?:claude|codex)/worktrees/[^/]+(?:/.*)?$")
+EXCERPT_BODY = 216  # plus up to two "…" stays within 220
+
+
+def _strip_worktree(cwd: str) -> str:
+    return _WORKTREE_TAIL.sub("", cwd).rstrip("/")
+
+
+def project_key(cwd: str) -> str:
+    """cwd without a /.claude|.codex/worktrees/<name> tail or trailing /, lowercased."""
+    return _strip_worktree(cwd).lower()
+
+
+def _git_root(cwd: str) -> str | None:
+    try:
+        out = subprocess.run(["git", "-C", cwd, "rev-parse", "--show-toplevel"],
+                             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                             stdin=subprocess.DEVNULL, timeout=5)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    root = out.stdout.decode("utf-8", "replace").strip()
+    return root if out.returncode == 0 and root else None
+
+
+def current_key(cwd: str) -> str:
+    """project_key of the git root of cwd (cwd itself when it isn't in a repo)."""
+    return project_key(_git_root(cwd) or cwd)
+
+
+def _in_scope(key: str, scope: str) -> bool:
+    """scope: "all"; a key (contains "/": the project or anything under it); or a bare name
+    (basename of the key)."""
+    if scope == "all":
+        return True
+    if "/" in scope:
+        return key == scope or key.startswith(scope + "/")
+    return key.rsplit("/", 1)[-1] == scope.lower()
+
+
+def _local(ts) -> datetime | None:
+    """ISO UTC string (Z or +00:00, any fraction length) -> aware local datetime; None if bad."""
+    if not isinstance(ts, str):
+        return None
+    ts = re.sub(r"\.(\d+)", lambda m: "." + m.group(1).ljust(6, "0")[:6], ts.strip())
+    try:
+        dt = datetime.fromisoformat(ts.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return (dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)).astimezone()
+
+
+def _date(dt: datetime) -> str:
+    return dt.strftime("%Y-%m-%d")
+
+
+def _running_ids() -> dict:
+    """Ids of the session this process runs inside, per tool (always left out)."""
+    env = os.environ
+    return {"claude": {env.get("CLAUDE_CODE_SESSION_ID")} - {None, ""},
+            # a running Codex exposes its thread id in CODEX_THREAD_ID (same value as
+            # CODEX_SESSION_ID); verified with `env` inside `codex exec`
+            "codex": {env.get("CODEX_THREAD_ID"), env.get("CODEX_SESSION_ID")} - {None, ""}}
+
+
+def all_sessions(include_scripted: bool) -> Iterator[Session]:
+    """Every Claude and Codex session, minus the running one (and scripted runs by default).
+    History roots come from LOOKBACK_CLAUDE_DIR, CODEX_HOME and LOOKBACK_CACHE_DIR."""
+    env = os.environ
+    cache = Path(env.get("LOOKBACK_CACHE_DIR") or Path.home() / ".cache" / "lookback")
+    claude = Path(env.get("LOOKBACK_CLAUDE_DIR") or Path.home() / ".claude" / "projects")
+    codex = Path(env.get("CODEX_HOME") or Path.home() / ".codex")
+    running = _running_ids()
+    for source in (claude_sessions(claude, cache), codex_sessions(codex, cache)):
+        for s in source:
+            if s["id"] in running[s["tool"]] or (s["scripted"] and not include_scripted):
+                continue
+            yield s
+
+
+def _excerpt(text: str, terms: list) -> str:
+    flat = " ".join(text.split())
+    low = flat.lower()
+    found = [low.find(t) for t in terms] if len(low) == len(flat) else []
+    found = [i for i in found if i >= 0]
+    at = min(found) if found else 0
+    start = max(0, min(at - 80, len(flat) - EXCERPT_BODY))
+    end = start + EXCERPT_BODY
+    return ("…" if start else "") + flat[start:end] + ("…" if end < len(flat) else "")
+
+
+def search(terms, scope: str, since, until, limit: int, include_scripted: bool,
+           exclude: str | None = None) -> tuple:
+    """Messages containing ALL terms (literal, case-insensitive), best first: score (total
+    occurrences) desc, then newest. When none has all terms, any-term matches are returned and
+    the bool is True. scope: "all", a project key or a bare project name; exclude: a project key
+    to leave out (the CLI's "other projects"). since/until: inclusive local YYYY-MM-DD."""
+    terms = [t.lower() for t in terms if t]
+    every, anyterm = [], []
+    for s in all_sessions(include_scripted):
+        key = project_key(s["cwd"])
+        if not _in_scope(key, scope) or (exclude and _in_scope(key, exclude)):
+            continue
+        project = os.path.basename(_strip_worktree(s["cwd"]))
+        for m in s["msgs"]:
+            low = m["text"].lower()
+            counts = [low.count(t) for t in terms]
+            if not sum(counts):
+                continue
+            dt = _local(m["ts"])
+            if dt is None or (since and _date(dt) < since) or (until and _date(dt) > until):
+                continue
+            hit = (sum(counts), dt.timestamp(),
+                   {"date": _date(dt), "tool": s["tool"], "project": project, "id": s["id"],
+                    "who": m["who"], "n": m["n"], "excerpt": _excerpt(m["text"], terms),
+                    "score": sum(counts)})
+            anyterm.append(hit)
+            if all(counts):
+                every.append(hit)
+    pool = every or anyterm
+    pool.sort(key=lambda h: (h[0], h[1]), reverse=True)
+    return [h[2] for h in pool[:limit]], not every and bool(anyterm)
+
+
+class PrefixError(Exception):
+    """show: no session, or more than one, matches the id prefix (.ids lists the matches)."""
+
+    def __init__(self, ids):
+        super().__init__(ids)
+        self.ids = ids
+
+
+def show(prefix: str, around: int, before: int, after: int) -> list:
+    """Messages around..before/after of the one session whose id starts with prefix (scripted
+    sessions included). Raises PrefixError when zero or several sessions match."""
+    found = [s for s in all_sessions(True) if s["id"].startswith(prefix)]
+    exact = [s for s in found if s["id"] == prefix]
+    found = exact or found
+    if len(found) != 1:
+        raise PrefixError(sorted(s["id"] for s in found))
+    return [m for m in found[0]["msgs"] if around - before <= m["n"] <= around + after]
+
+
+def projects() -> list:
+    """[(path, last date)], newest first: every existing project folder seen in non-scripted
+    sessions, resolved to its git root (else the folder), deduped, local dates."""
+    last = {}  # cwd with worktree tail stripped -> newest local date
+    for s in all_sessions(False):
+        dates = [_date(d) for d in (_local(m["ts"]) for m in s["msgs"]) if d]
+        if s["cwd"] and dates:
+            cwd = _strip_worktree(s["cwd"])
+            last[cwd] = max(last.get(cwd, ""), max(dates))
+    best = {}  # project key -> (path, date)
+    for cwd in sorted(last):
+        if not os.path.isdir(cwd):
+            continue
+        root = _git_root(cwd) or cwd
+        key = project_key(root)
+        old = best.get(key)
+        best[key] = (root, max(last[cwd], old[1]) if old else last[cwd])
+    return sorted(best.values(), key=lambda r: (r[1], r[0]), reverse=True)
+
+
+def oldest() -> dict:
+    """{tool: oldest local message date} over non-scripted sessions; tools with none omitted."""
+    out = {}
+    for s in all_sessions(False):
+        for m in s["msgs"]:
+            dt = _local(m["ts"])
+            if dt and (s["tool"] not in out or _date(dt) < out[s["tool"]]):
+                out[s["tool"]] = _date(dt)
+    return out
+
+
+# ---- CLI ----
+
+SHOW_CAP = 1500
+
+
+def _day(value: str) -> str:
+    try:
+        datetime.strptime(value, "%Y-%m-%d")
+    except ValueError:
+        raise argparse.ArgumentTypeError("%r is not a YYYY-MM-DD date" % value)
+    return value
+
+
+def _print_hits(hits: list, fallback: bool) -> None:
+    if fallback:
+        print("(no message has all terms; showing any-term matches)")
+    for h in hits:
+        print("%s · %s · %s · %s · %s #%d · %s" % (h["date"], h["tool"], h["project"],
+                                                  h["id"][:8], h["who"], h["n"], h["excerpt"]))
+
+
+def _cmd_search(a) -> int:
+    run = lambda scope, **kw: search(a.terms, scope, a.since, a.until, a.limit, a.include_scripted, **kw)
+    if a.project is None:
+        key = current_key(os.getcwd())
+        print("== this project ==")
+        _print_hits(*run(key))
+        print("== other projects ==")
+        _print_hits(*run("all", exclude=key))
+    else:
+        name = a.project
+        _print_hits(*run("all" if name.lower() == "all" else
+                         project_key(name) if "/" in name else name.lower()))
+    return 0
+
+
+def _cmd_show(a) -> int:
+    try:
+        msgs = show(a.prefix, a.around, a.before, a.after)
+    except PrefixError as e:
+        if e.ids:
+            print("lookback: %r matches several sessions: %s" % (a.prefix, ", ".join(e.ids)),
+                  file=sys.stderr)
+            return 2
+        print("lookback: no session id starts with %r" % a.prefix, file=sys.stderr)
+        return 1
+    for m in msgs:
+        dt = _local(m["ts"])
+        text = m["text"]
+        if len(text) > SHOW_CAP:
+            text = "%s … (+%d chars)" % (text[:SHOW_CAP], len(text) - SHOW_CAP)
+        print("#%d · %s · %s\n%s\n" % (m["n"], m["who"],
+                                        dt.strftime("%Y-%m-%d %H:%M") if dt else m["ts"], text))
+    return 0
+
+
+def _cmd_projects(a) -> int:
+    """One line per project, newest first: "<last local date>  <path>"."""
+    for path, date in projects():
+        print("%s  %s" % (date, path))
+    return 0
+
+
+def _cmd_oldest(a) -> int:
+    """One line per tool: "<tool> <oldest local date>"."""
+    for tool, date in sorted(oldest().items()):
+        print("%s %s" % (tool, date))
+    return 0
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(prog="sessions.py",
+                                     description="Search past Claude Code and Codex conversations.")
+    sub = parser.add_subparsers(dest="cmd", required=True)
+    p = sub.add_parser("search", help="find messages containing all TERMs")
+    p.add_argument("terms", nargs="+", metavar="TERM")
+    p.add_argument("--project", help="all, or a project folder name (or path)")
+    p.add_argument("--since", type=_day, metavar="YYYY-MM-DD")
+    p.add_argument("--until", type=_day, metavar="YYYY-MM-DD")
+    p.add_argument("--limit", type=int, default=10)
+    p.add_argument("--include-scripted", action="store_true")
+    p.set_defaults(run=_cmd_search)
+    p = sub.add_parser("show", help="print messages around message N of a session")
+    p.add_argument("prefix", metavar="PREFIX")
+    p.add_argument("--around", type=int, required=True, metavar="N")
+    p.add_argument("--before", type=int, default=3)
+    p.add_argument("--after", type=int, default=3)
+    p.set_defaults(run=_cmd_show)
+    sub.add_parser("projects", help="list project folders by last use").set_defaults(
+        run=_cmd_projects)
+    sub.add_parser("oldest", help="oldest message date per tool").set_defaults(run=_cmd_oldest)
+    args = parser.parse_args(argv)
+    return args.run(args) or 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

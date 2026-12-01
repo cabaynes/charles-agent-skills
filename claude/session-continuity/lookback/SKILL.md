@@ -42,16 +42,22 @@ call; shell variables don't carry between commands. It needs Python 3.9+.
 
 ## Step 2 — Search the written-up layer, current project first
 
-Sources for a project at `<root>`, where `<slug>` is the basename of `<root>`:
+Sources for a project at `<root>`:
 
 - **Handoffs**, in both places the loop keeps them: `~/.claude/putdowns/<slug>/` and
-  `<root>/.putdowns/`. The same filename in both is one handoff; read the in-repo copy.
-- **Memory**: `~/.claude/projects/<folder>/memory/`, where `<folder>` is `<root>` with every `/`
-  and `.` replaced by `-`.
+  `<root>/.putdowns/`. `<slug>` is a folder basename: check both the basename of `<root>` and of
+  the working directory (they differ when the session started in a subfolder). The same filename
+  in both places is one handoff; read the in-repo copy.
+- **Memory and notes folders**, whichever exist (a project known from only one tool has only
+  that tool's folder):
+  - Claude: `~/.claude/projects/*/memory/`, one per folder sessions ran in. The folder name is the
+    path with every non-alphanumeric character turned into `-`, so glob on the project's name
+    (`ls -d ~/.claude/projects/*<name>*/memory`) and keep the ones for this path.
+  - Codex: `${CODEX_HOME:-$HOME/.codex}/notes/projects/<path with / as ->/` and `notes/global/`.
 - **Docs and notes**: `<root>/docs/` and `<root>/notes/`.
 - **Open threads**, the `## Closed` section of `OPEN-THREADS.md` (at `<root>`, or in the handoff
   folder for a public repo). Closed lines are outcomes with dates.
-- **Git history**: `git -C <root> log --all -i --grep=<term> --date=short --format='%h %ad %s'`
+- **Git history**: `git -C <root> log --all -i --grep='<term>' --date=short --format='%h %ad %s'`
   (one `--grep` per term; add `--all-match` to require all of them).
 
 Grep these case-insensitively for the terms (the Grep tool, or `grep -rniE`), then read the
@@ -64,9 +70,10 @@ python3 <skill folder>/scripts/sessions.py projects
 ```
 
 It prints `<last date>  <path>` lines, newest first: every folder either tool has had a session
-in, each resolved to its git root. Search the same sources in each, newest first. The handoff
-folders and memory folders all sit under `~/.claude/`, so one grep across `~/.claude/putdowns/`
-and `~/.claude/projects/*/memory/` covers them in one pass.
+in, each resolved to its git root. Search the same sources in each, newest first. The handoff,
+memory and notes folders are central, so one grep across `~/.claude/putdowns/`,
+`~/.claude/projects/*/memory/` and `${CODEX_HOME:-$HOME/.codex}/notes/` (whichever exist) covers
+every project's copy in one pass.
 
 ## Step 3 — Judge
 

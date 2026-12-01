@@ -15,7 +15,6 @@
 | `/skill-dict` | 10/10 (100%) | 10/10 (100%) | ✅ PASS | Description tightened; subcommand bodies extracted to `references/`; body reduced from ~1500 → 440 words. Re-evaluated 2026-11-01 after adding a "Do NOT use" clause and the update-check trigger: 10/10 both, three judges (below) |
 | `/takenotes` | 10/10 (100%) | 10/10 (100%) | ✅ PASS | Added + evaluated 2026-08-03. Also validated behaviourally against a poisoned-memory sandbox (below) |
 | `/grill-me` | 10/10 (100%) | 10/10 (100%) | ✅ PASS | Added + evaluated 2026-09-08 (LLM-as-judge variant); one description revision added the resume-a-session trigger (9/10 → 10/10 recall); frontmatter brought to standard (`argument-hint`, `allowed-tools`) |
-
 | `/openthreads` | 10/10 (100%) | 10/10 (100%) | ✅ PASS | Added + evaluated 2026-10-12 (LLM-as-judge variant); no revision needed |
 | `/lookback` | 10/10 (100%) | 10/10 (100%) | ✅ PASS | Added + evaluated 2026-12-01; three judges, each choosing among all five loop skills; no revision needed. Pickup re-run with lookback in the list: unchanged at 10/10 both (below) |
 

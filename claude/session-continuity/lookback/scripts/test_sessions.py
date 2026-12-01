@@ -678,6 +678,24 @@ class CommandTests(unittest.TestCase):
         code, out, _ = self.run_cli("oldest")
         self.assertEqual(out.splitlines(), ["claude 2026-01-15", "codex 2026-02-02"])
 
+    def test_printed_ids_are_unique_prefixes(self):
+        a, b = "01a2309b-0001-aaaa", "01a2309b-0002-bbbb"
+        fake_codex_rollout(self.home, a, items=[cx_msg("user", "needle")])
+        fake_codex_rollout(self.home, b, items=[cx_msg("user", "needle")])
+        self.add("zzzzzzzz1", [("you", "needle", "2026-01-01T10:00:00Z")])
+        self.add("zzzzzzzz2", [("you", "x", "2026-01-01T10:00:00Z")], entrypoint="sdk-cli")
+        self.add("solo1234xx", [("you", "needle", "2026-01-01T10:00:00Z")])
+        out = self.run_cli("search", "needle", "--project", "all")[1]
+        printed = [l.split(" · ")[3] for l in out.splitlines()]
+        self.assertEqual(len(printed), 4)
+        self.assertIn("solo1234", printed)  # already unique: stays 8 chars
+        self.assertIn("zzzzzzzz1", printed)  # shares 8 with a scripted session
+        for p in printed:
+            code, shown, _ = self.run_cli("show", p, "--around", "1")
+            self.assertEqual(code, 0, p)
+        self.assertEqual(sorted(p for p in printed if p.startswith("01a2309b")),
+                         ["01a2309b-0001", "01a2309b-0002"])
+
     def test_cli_default_sections(self):
         cwd = os.getcwd()
         self.add("here", [("you", "needle", "2026-01-01T10:00:00Z")], cwd=cwd)

@@ -532,26 +532,44 @@ def _day(value: str) -> str:
     return value
 
 
-def _print_hits(hits: list, fallback: bool) -> None:
+def short_ids(wanted, ids, minimum: int = 8) -> dict:
+    """{id: shortest prefix (>= minimum chars) that no other id in `ids` starts with}."""
+    ids = set(ids)
+    out = {}
+    for i in set(wanted):
+        n = min(minimum, len(i))
+        while n < len(i) and sum(o.startswith(i[:n]) for o in ids) > 1:
+            n += 1
+        out[i] = i[:n]
+    return out
+
+
+def _print_hits(hits: list, fallback: bool, short: dict) -> None:
     if fallback:
         print("(no message has all terms; showing any-term matches)")
     for h in hits:
         print("%s · %s · %s · %s · %s #%d · %s" % (h["date"], h["tool"], h["project"],
-                                                  h["id"][:8], h["who"], h["n"], h["excerpt"]))
+                                                  short[h["id"]], h["who"], h["n"], h["excerpt"]))
 
 
 def _cmd_search(a) -> int:
     run = lambda scope, **kw: search(a.terms, scope, a.since, a.until, a.limit, a.include_scripted, **kw)
     if a.project is None:
         key = current_key(os.getcwd())
-        print("== this project ==")
-        _print_hits(*run(key))
-        print("== other projects ==")
-        _print_hits(*run("all", exclude=key))
+        results = [run(key), run("all", exclude=key)]
     else:
         name = a.project
-        _print_hits(*run("all" if name.lower() == "all" else
-                         project_key(name) if "/" in name else name.lower()))
+        results = [run("all" if name.lower() == "all" else
+                       project_key(name) if "/" in name else name.lower())]
+    # unique among every session `show` can resolve (computed once per run)
+    wanted = {h["id"] for hits, _ in results for h in hits}
+    short = short_ids(wanted, [s["id"] for s in all_sessions(True)]) if wanted else {}
+    if a.project is None:
+        print("== this project ==")
+    _print_hits(*results[0], short)
+    if a.project is None:
+        print("== other projects ==")
+        _print_hits(*results[1], short)
     return 0
 
 

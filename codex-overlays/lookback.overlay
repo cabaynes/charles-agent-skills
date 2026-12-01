@@ -1,0 +1,37 @@
+@@ frontmatter
+name: lookback
+description: Finds what was asked, said or decided in an earlier session, in this project or any other, even months back. Searches putdown handoffs, notes and memory first, then past Codex and Claude Code conversations, and answers with quoted lines and their source. Use when the user says "lookback", "remember when...", "what did we decide about...", "a couple weeks ago I asked you to...", "go back to the conversation where...", "find the session where...", or otherwise points back at earlier work in their own words. Do NOT use for something said earlier in this same conversation, or for loading the newest handoff to resume work (that is $pickup).
+
+@@ prepend
+> **Codex version.** Invoke with `$lookback <topic>`. Paths below use `$CODEX_DIR`, meaning
+> `${CODEX_HOME:-$HOME/.codex}`: Codex handoffs are in `$CODEX_DIR/putdowns/<slug>/` and notes in
+> `$CODEX_DIR/notes/projects/<slug>/` (`<slug>` is the working directory with every `/` turned
+> into `-`) and `$CODEX_DIR/notes/global/`. The project instructions file is `AGENTS.md`. The
+> script reads both tools' conversation history, so Claude Code sessions are searchable from here
+> too, and the `~/.claude/` paths below apply when Claude Code has been used on the machine.
+
+@@ replace
+# /lookback — Find what was said or decided in an earlier session
+@@ with
+# $lookback — Find what was said or decided in an earlier session
+
+@@ replace
+Typed as `/lookback <topic>` here, or
+`$lookback <topic>` in Codex; it also fires on its own.
+@@ with
+Typed as `$lookback <topic>`; it also fires on its own.
+
+@@ replace
+- **Handoffs**, in both places the loop keeps them: `~/.claude/putdowns/<slug>/` and
+  `<root>/.putdowns/`. `<slug>` is a folder basename:
+@@ with
+- **Handoffs**, in every place the loop keeps them: `$CODEX_DIR/putdowns/<slug>/`,
+  `<root>/.putdowns/` and, if Claude Code was used here too, `~/.claude/putdowns/<slug>/`.
+  `<slug>` is a folder basename:
+
+@@ replace
+- **Docs and notes**: `<root>/docs/` and `<root>/notes/`.
+@@ with
+- **Docs and notes**: `<root>/docs/`, `<root>/notes/` and `<root>/AGENTS.md`.
+
+@@ allow Claude Code|~/\.claude|\.claude/

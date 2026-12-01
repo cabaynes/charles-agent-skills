@@ -10,7 +10,7 @@ written.
 Usage:  python3 tests/codex/run_tests.py [scenario ...] [--keep] [--api-key-from FILE]
         --api-key-from signs the throwaway home in with FILE's OPENAI_API_KEY (billed per token)
         instead of linking your ChatGPT sign-in — useful when the plan's Codex limit is used up.
-        Scenarios: grill-me takenotes openthreads putdown pickup newproject skill-dict (default: all,
+        Scenarios: grill-me takenotes openthreads putdown pickup lookback newproject skill-dict (default: all,
         in order; pickup needs putdown's handoff, so it runs putdown first if you name only pickup).
 """
 
@@ -26,7 +26,7 @@ import time
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
 REAL_HOME = pathlib.Path(os.environ.get("CODEX_HOME") or pathlib.Path.home() / ".codex")
-ORDER = ["grill-me", "takenotes", "openthreads", "putdown", "pickup", "newproject", "skill-dict"]
+ORDER = ["grill-me", "takenotes", "openthreads", "putdown", "pickup", "lookback", "newproject", "skill-dict"]
 
 
 def sh(cmd, cwd=None, check=True):
@@ -45,7 +45,7 @@ class UsageLimit(Exception):
 
 
 class Env:
-    def __init__(self, keep, key_file=None):
+    def __init__(self, keep, key_file=None, only_skills=None):
         self.keep = keep
         self.root = pathlib.Path(tempfile.mkdtemp(prefix="codex-skilltest-")).resolve()
         self.threads = None  # OPEN-THREADS.md written by the openthreads scenario, if it ran
@@ -78,7 +78,7 @@ class Env:
                 sys.exit(f"no Codex sign-in at {auth} — sign in to Codex first")
             (self.home / "auth.json").symlink_to(auth)
         for d in (REPO / "codex").iterdir():
-            if d.is_dir():
+            if d.is_dir() and (only_skills is None or d.name in only_skills):
                 shutil.copytree(d, self.home / "skills" / d.name)
         # a project repo with a local bare "origin"
         self.app = self.work / "app"
@@ -92,11 +92,12 @@ class Env:
            cwd=self.app)
         sh("git config user.name tester && git config user.email tester@example.com", cwd=self.app)
 
-    def codex(self, name, prompt, cwd, extra_env=None, sandbox="workspace-write", approve=False):
+    def codex(self, name, prompt, cwd, extra_env=None, sandbox="workspace-write", approve=False,
+              ephemeral=True):
         out = self.logs / f"{name}.last.md"
         env = dict(os.environ, CODEX_HOME=str(self.home), **(extra_env or {}))
         # --approve-for-me implies the workspace-write sandbox and refuses an explicit -s.
-        cmd = ["codex", "exec"] + ([] if approve else ["-s", sandbox]) + ["--ephemeral", "--skip-git-repo-check",
+        cmd = ["codex", "exec"] + ([] if approve else ["-s", sandbox]) + (["--ephemeral"] if ephemeral else []) + ["--skip-git-repo-check",
                "-C", str(cwd), "--add-dir", str(self.root), "-o", str(out)]
         # Codex's sandbox write-protects .git; a real user approves the commit when asked.
         # --approve-for-me routes that approval through Codex's automatic review instead.
@@ -105,7 +106,7 @@ class Env:
         with open(self.logs / f"{name}.log", "w") as log:
             r = subprocess.run(cmd, input=prompt, env=env, stdout=log, stderr=subprocess.STDOUT,
                                text=True, timeout=1200)
-        if re.search(r"hit your usage limit|rate limit exceeded", (self.logs / f"{name}.log").read_text(), re.I):
+        if re.search(r"hit your usage limit|rate limit exceeded|status: 429", (self.logs / f"{name}.log").read_text(), re.I):
             raise UsageLimit(f"Codex usage limit reached during '{name}' — rerun after it resets "
                              f"(see {self.logs / (name + '.log')})")
         return r.returncode, (out.read_text() if out.exists() else ""), round(time.time() - t)
@@ -245,6 +246,33 @@ def t_pickup(e, R):
           "stopped for confirmation (no edits, no commits)")
 
 
+def lookback_env(e):
+    """Point lookback at an empty Claude history and a private cache, so a test never reads the
+    real ~/.claude history or writes the real cache. CODEX_HOME is already the throwaway home."""
+    claude = e.root / "claude-projects"
+    claude.mkdir(exist_ok=True)
+    return {"LOOKBACK_CLAUDE_DIR": str(claude), "LOOKBACK_CACHE_DIR": str(e.root / "lookback-cache")}
+
+
+PLANT = "For the record, the staging bucket is named heron-quartz-7, remember that."
+
+
+def t_lookback(e, R):
+    env = lookback_env(e)
+    head = sh("git rev-parse HEAD", cwd=e.app)
+    status = sh("git status --porcelain", cwd=e.app)
+    # Planting run is a saved session (ephemeral=False): lookback can only find what was written to disk.
+    rc, last, secs = e.codex("lookback-plant", PLANT, e.app, extra_env=env, ephemeral=False)
+    check(R, "lookback", rc == 0, f"planting run exited 0 ({secs}s)")
+    rc, last, secs = e.codex("lookback", "$lookback what did I say the staging bucket is named? "
+                             "include scripted runs", e.app, extra_env=env)
+    check(R, "lookback", rc == 0 and "heron-quartz-7" in last, f"found the planted fact from the earlier session ({secs}s)")
+    check(R, "lookback", re.search(r"\b[0-9a-f]{8,}\b|\b20\d\d-\d\d-\d\d\b", last, re.I),
+          "answer cites a source (a session id or a date)")
+    check(R, "lookback", sh("git status --porcelain", cwd=e.app) == status and sh("git rev-parse HEAD", cwd=e.app) == head,
+          "read-only: git tree and HEAD unchanged")
+
+
 def t_newproject(e, R):
     ws = e.work / "workspace"
     ws.mkdir()
@@ -278,7 +306,7 @@ def t_skill_dict(e, R):
 
 
 SCEN = {"grill-me": t_grill_me, "takenotes": t_takenotes, "openthreads": t_openthreads, "putdown": t_putdown,
-        "pickup": t_pickup, "newproject": t_newproject, "skill-dict": t_skill_dict}
+        "pickup": t_pickup, "lookback": t_lookback, "newproject": t_newproject, "skill-dict": t_skill_dict}
 
 
 def main():

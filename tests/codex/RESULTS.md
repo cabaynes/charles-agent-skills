@@ -95,6 +95,15 @@ Session Continuity Loop rather than on its own.
 
 ## Earlier runs
 
+- **2026-12-01 (lookback added), BLOCKED:** `lookback` built for Codex (overlay + carried
+  `scripts/sessions.py`); spec check **72/72**. The `lookback` scenario alone passed **4/4** on the
+  ChatGPT plan before the quota ran out, but the full suite and the auto-fire measurement were not
+  completed: later runs failed with `exceeded retry limit, last status: 429 Too Many Requests`
+  (Codex usage limit), so nothing was scored. An interrupted auto-fire attempt showed 2 of its
+  first 2 prompts reading lookback's SKILL.md, and the other 3 hit the limit; that is not a result.
+  [last-run.json](last-run.json) stays at the 42/42 full run. To do: rerun
+  `python3 tests/codex/run_tests.py` (expect 46/46) and `python3 tests/codex/lookback_autofire.py`
+  after the limit resets, then record both here.
 - **2026-11-01 (0.11.7), after shortening `grill-me`:** only its Codex text changed, so its
   scenario re-ran on the ChatGPT plan: **4/4**. [last-run.json](last-run.json) stays at the 42/42
   full run.

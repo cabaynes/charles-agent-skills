@@ -37,6 +37,7 @@ SKILLS = {
     "pickup": "claude/session-continuity/pickup",
     "takenotes": "claude/session-continuity/takenotes",
     "openthreads": "claude/session-continuity/openthreads",
+    "lookback": "claude/session-continuity/lookback",
 }
 # Files copied from each Claude skill folder into its Codex folder (README.md is Claude install
 # docs, so it is not carried over; the repo INSTALL.md covers Codex).
@@ -171,6 +172,12 @@ def build(only=None):
         if refs.is_dir():
             for f in sorted(refs.glob("*.md")):
                 files[f"references/{f.name}"] = f.read_text()
+        scripts = {}
+        sdir = src / "scripts"
+        if sdir.is_dir():  # tool-neutral helper scripts: carried byte for byte, no overlay or leak check
+            for f in sorted(sdir.iterdir()):
+                if f.is_file() and f.name != "test_sessions.py" and f.suffix != ".pyc":
+                    scripts[f"scripts/{f.name}"] = f.read_bytes()
         try:
             allows = apply_ops(files, parse_overlay(overlay.read_text()), name)
         except BuildError as e:
@@ -180,14 +187,14 @@ def build(only=None):
         if leaks:
             errors.append(f"{name}: Claude-only terms left in the Codex version:\n" + "\n".join(leaks))
             continue
-        staged[name] = (src, files)
+        staged[name] = (src, files, scripts)
     if errors:
         print("BUILD FAILED — nothing written.\n", file=sys.stderr)
         print("\n\n".join(errors), file=sys.stderr)
         return 1
     if out_root.exists() and not only:
         shutil.rmtree(out_root)
-    for name, (src, files) in staged.items():
+    for name, (src, files, scripts) in staged.items():
         dest = out_root / name
         if dest.exists():
             shutil.rmtree(dest)
@@ -195,9 +202,15 @@ def build(only=None):
             p = dest / path
             p.parent.mkdir(parents=True, exist_ok=True)
             p.write_text(text if text.endswith("\n") else text + "\n")
+        for path, data in scripts.items():
+            p = dest / path
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_bytes(data)
+            p.chmod((src / path).stat().st_mode & 0o777)
         if (src / "LICENSE").exists():
             shutil.copy(src / "LICENSE", dest / "LICENSE")
-        print(f"  built codex/{name}/ ({len(files)} file{'s' if len(files) != 1 else ''})")
+        n = len(files) + len(scripts)
+        print(f"  built codex/{name}/ ({n} file{'s' if n != 1 else ''})")
     (out_root / "README.md").write_text(
         "# Codex versions — generated, do not edit\n\n"
         "Built by `scripts/build-codex.py` from the Claude Code skills in `claude/` plus the overlays in\n"

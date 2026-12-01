@@ -68,13 +68,17 @@ def cached(key: str, src_mtime: float, build: Callable[[], Session],
         return build()
     path = Path(cache_dir) / (key + ".jsonl")
     try:
-        if path.stat().st_mtime >= src_mtime:
+        # Cache mtime is stamped with the source mtime seen before build(), so a source
+        # appended after that is newer than the cache and gets rebuilt. 1e-6 absorbs
+        # float rounding in utime.
+        if path.stat().st_mtime >= src_mtime - 1e-6:
             return _load_cache(path)
     except (OSError, ValueError, IndexError):
         pass
     session = build()
     try:
         _store_cache(path, session)
+        os.utime(path, (src_mtime, src_mtime))
     except OSError:
         pass
     return session

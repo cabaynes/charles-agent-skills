@@ -95,7 +95,12 @@ class ClaudeReaderTests(unittest.TestCase):
         self.assertEqual([m["text"] for m in s["msgs"]], ["kept"])
 
     def test_claude_missing_root_is_silent(self):
-        self.assertEqual(list(sessions.claude_sessions(self.root / "nope", None)), [])
+        import io
+        import contextlib
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            self.assertEqual(list(sessions.claude_sessions(self.root / "nope", None)), [])
+        self.assertEqual(err.getvalue(), "")
 
     def test_claude_unreadable_root_warns_once(self):
         f = Path(self.tmp.name) / "afile"
@@ -148,6 +153,30 @@ class CacheTests(unittest.TestCase):
         self.assertRegex(sub[0].name, r"^claude-[0-9a-f]{8}$")
         self.assertEqual(os.stat(sub[0]).st_mode & 0o777, 0o700)
         self.assertTrue((sub[0] / "s1.jsonl").exists())
+
+    def test_cache_sees_append_made_during_build(self):
+        root = self.base / "projects"
+        path = fake_claude(root, "p", "s1", [user("first")])
+        old = os.stat(path).st_mtime - 100
+        os.utime(path, (old, old))
+        cache = self.base / "c"
+        real = sessions.read_claude
+
+        def racing(p):
+            session = real(p)
+            with open(p, "a") as f:  # session written after we read it
+                f.write(json.dumps(user("second")) + "\n")
+            os.utime(p, (old + 1, old + 1))  # newer than before, still older than the cache write
+            return session
+
+        sessions.read_claude = racing
+        try:
+            first = list(sessions.claude_sessions(root, cache))
+        finally:
+            sessions.read_claude = real
+        self.assertEqual(len(first[0]["msgs"]), 1)
+        second = list(sessions.claude_sessions(root, cache))
+        self.assertEqual([m["text"] for m in second[0]["msgs"]], ["first", "second"])
 
     @unittest.skipIf(hasattr(os, "geteuid") and os.geteuid() == 0, "root ignores modes")
     def test_cache_unwritable_falls_back(self):

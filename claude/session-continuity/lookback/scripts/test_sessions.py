@@ -313,9 +313,8 @@ class CodexReaderTests(unittest.TestCase):
         self.assertEqual([m["text"] for m in sessions.read_codex_rollout(p)["msgs"]], ["whole"])
 
     def test_codex_db_fallback(self):
-        if sessions.zstd is None:
-            self.skipTest("needs compression.zstd to write the .zst file")
-        fake_codex_rollout(self.home, "t1", items=[cx_msg("user", "FILE")], compress=True)
+        path = fake_codex_rollout(self.home, "t1", items=[cx_msg("user", "FILE")])
+        path.rename(str(path) + ".zst")  # never decompressed while zstd is patched out
         conns = fake_codex_db(self.home, [("t1", "/db/cwd", "exec", 1)], [
             ("t1", db_user("asked"), 1760000000000), ("t1", db_agent("answered"), 1760000001000),
             ("t1", {"type": "contextCompaction", "id": "c"}, 1760000002000),
@@ -341,6 +340,47 @@ class CodexReaderTests(unittest.TestCase):
         out = self.all_sessions()
         self.assertEqual([(m["who"], m["text"]) for m in out[0]["msgs"]],
                          [("summary", "earlier work")])
+
+    def test_codex_warns_only_when_needed_history_unreadable(self):
+        import io
+        import contextlib
+        path = fake_codex_rollout(self.home, "t1", items=[cx_msg("user", "FILE")])
+        path.rename(str(path) + ".zst")
+        conns = fake_codex_db(self.home, [("t1", "/c", "vscode", 0)],
+                              [("t1", db_user("asked"), 1760000000000)])
+        for c in conns:
+            c.close()
+        (self.home / "state_5.sqlite").write_bytes(b"garbage" * 100)
+        saved, sessions.zstd = sessions.zstd, None
+        err = io.StringIO()
+        try:
+            with contextlib.redirect_stderr(err):
+                out = self.all_sessions()
+        finally:
+            sessions.zstd = saved
+        self.assertEqual([m["text"] for m in out[0]["msgs"]], ["asked"])
+        self.assertEqual(err.getvalue(), "")
+
+    def test_codex_mixed_parts_filtered_per_part(self):
+        def two(first, second):
+            return {"timestamp": "t", "type": "response_item", "payload": {
+                "type": "message", "role": "user", "content": [
+                    {"type": "input_text", "text": first}, {"type": "input_text", "text": second}]}}
+        p = fake_codex_rollout(self.home, "abc", items=[
+            two("real words", "<environment_context>x</environment_context>"),
+            two("<environment_context>x</environment_context>", "more real")])
+        self.assertEqual([m["text"] for m in sessions.read_codex_rollout(p)["msgs"]],
+                         ["real words", "more real"])
+
+    def test_codex_db_user_injected_context_skipped(self):
+        conns = fake_codex_db(self.home, [("t7", "/c", "vscode", 0)], [
+            ("t7", db_user("<environment_context>x</environment_context>"), 1760000000000),
+            ("t7", {"type": "userMessage", "id": "m", "content": [
+                {"type": "text", "text": "kept"},
+                {"type": "text", "text": "# AGENTS.md instructions for /x"}]}, 1760000001000)])
+        self.addCleanup(lambda: [c.close() for c in conns])
+        out = self.all_sessions()
+        self.assertEqual([(m["who"], m["text"]) for m in out[0]["msgs"]], [("you", "kept")])
 
     def test_codex_db_only_thread_without_file(self):
         conns = fake_codex_db(self.home, [("t9", "/c", "vscode", 0)],

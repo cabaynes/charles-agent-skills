@@ -189,16 +189,18 @@ def _open_rollout(path: Path):
 def _codex_msg(session: Session, ts: str, who: str, text: str) -> None:
     if not text.strip():
         return
-    if who == "you" and text.lstrip().startswith(CODEX_SKIP_PREFIXES):
-        return
     session["msgs"].append({"n": len(session["msgs"]) + 1, "ts": ts, "who": who, "text": text})
 
 
-def _parts_text(parts, kinds) -> str:
+def _parts_text(parts, kinds, user=False) -> str:
+    """Join the text parts; for user messages drop each injected-context part first."""
     if not isinstance(parts, list):
         return ""
-    return "\n".join(p["text"] for p in parts if isinstance(p, dict)
-                     and p.get("type") in kinds and isinstance(p.get("text"), str))
+    texts = [p["text"] for p in parts if isinstance(p, dict)
+             and p.get("type") in kinds and isinstance(p.get("text"), str)]
+    if user:
+        texts = [t for t in texts if not t.lstrip().startswith(CODEX_SKIP_PREFIXES)]
+    return "\n".join(texts)
 
 
 def read_codex_rollout(path: Path) -> Session:
@@ -226,7 +228,7 @@ def read_codex_rollout(path: Path) -> Session:
             elif kind == "response_item" and payload.get("type") == "message":
                 role = payload.get("role")
                 if role == "user":
-                    _codex_msg(session, ts, "you", _parts_text(payload.get("content"), ("input_text",)))
+                    _codex_msg(session, ts, "you", _parts_text(payload.get("content"), ("input_text",), user=True))
                 elif role == "assistant":
                     _codex_msg(session, ts, "agent",
                                _parts_text(payload.get("content"), ("output_text",)))
@@ -257,14 +259,18 @@ def _iso_ms(ms) -> str:
         .replace("+00:00", "Z")
 
 
-def read_codex_db_thread(home: Path, thread_id: str) -> Session:
+_LOAD = object()
+
+
+def read_codex_db_thread(home: Path, thread_id: str, info=_LOAD) -> Session:
     """Build a Session from thread_history_1.sqlite. Raises sqlite3.Error if unreadable."""
     session = {"tool": "codex", "id": thread_id, "cwd": "", "scripted": False,
                "archived": False, "msgs": []}
-    try:
-        info = (_codex_threads(home) or {}).get(thread_id)
-    except sqlite3.Error:
-        info = None
+    if info is _LOAD:  # callers that already loaded `threads` pass the row (or None)
+        try:
+            info = (_codex_threads(home) or {}).get(thread_id)
+        except sqlite3.Error:
+            info = None
     if info:
         session["cwd"], session["scripted"], session["archived"] = \
             info[0], info[1] == "exec", info[2]
@@ -283,7 +289,7 @@ def read_codex_db_thread(home: Path, thread_id: str) -> Session:
             continue
         kind = item.get("type") if isinstance(item, dict) else None
         if kind == "userMessage":
-            _codex_msg(session, ts, "you", _parts_text(item.get("content"), ("text", "input_text")))
+            _codex_msg(session, ts, "you", _parts_text(item.get("content"), ("text", "input_text"), user=True))
         elif kind == "agentMessage" and isinstance(item.get("text"), str):
             _codex_msg(session, ts, "agent", item["text"])
         elif kind == "contextCompaction":
@@ -308,11 +314,11 @@ def codex_sessions(home: Path, cache_dir: Path | None) -> Iterator[Session]:
             continue
         found.setdefault(session["id"], session)
     threads = None
-    failed = False
+    state_failed = history_failed = False
     try:
         threads = _codex_threads(home)
     except sqlite3.Error:
-        failed = True
+        state_failed = True
     for tid, session in found.items():
         if threads and tid in threads:
             session["archived"] = threads[tid][2]
@@ -322,15 +328,15 @@ def codex_sessions(home: Path, cache_dir: Path | None) -> Iterator[Session]:
         yield session
     if not found and not wanted and not skipped:
         # nothing readable at all: the database is all there could be
-        if failed:
+        if state_failed:
             warn_unreadable("codex", home)
         return
     for tid in wanted:
         try:
-            session = read_codex_db_thread(home, tid)
+            session = read_codex_db_thread(home, tid, (threads or {}).get(tid))
         except sqlite3.Error:
-            failed = True
+            history_failed = True
             continue
         yield session
-    if failed and (wanted or not found):
+    if history_failed:
         warn_unreadable("codex", home)

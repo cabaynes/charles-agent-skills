@@ -4,11 +4,13 @@ description: Finds what was asked, said or decided in an earlier session, in thi
 
 @@ prepend
 > **Codex version.** Invoke with `$lookback <topic>`. Paths below use `$CODEX_DIR`, meaning
-> `${CODEX_HOME:-$HOME/.codex}`: Codex handoffs are in `$CODEX_DIR/putdowns/<slug>/` and notes in
-> `$CODEX_DIR/notes/projects/<slug>/` (`<slug>` is the working directory with every `/` turned
-> into `-`) and `$CODEX_DIR/notes/global/`. The project instructions file is `AGENTS.md`. The
-> script reads both tools' conversation history, so Claude Code sessions are searchable from here
-> too, and the `~/.claude/` paths below apply when Claude Code has been used on the machine.
+> `${CODEX_HOME:-$HOME/.codex}`. Codex handoffs are in `$CODEX_DIR/putdowns/<slug>/`, where
+> `<slug>` is a folder basename, as in the handoff step below. Codex notes are in
+> `$CODEX_DIR/notes/projects/<notes-slug>/`, where `<notes-slug>` is the full working directory
+> with every `/` turned into `-`, and in `$CODEX_DIR/notes/global/`. The project instructions file
+> is `AGENTS.md`. The script reads both tools' conversation history, so Claude Code sessions are
+> searchable from here too, and the `~/.claude/` paths below apply when Claude Code has been used
+> on the machine.
 
 @@ replace
 # /lookback — Find what was said or decided in an earlier session

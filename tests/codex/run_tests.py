@@ -106,7 +106,7 @@ class Env:
         with open(self.logs / f"{name}.log", "w") as log:
             r = subprocess.run(cmd, input=prompt, env=env, stdout=log, stderr=subprocess.STDOUT,
                                text=True, timeout=1200)
-        if re.search(r"hit your usage limit|rate limit exceeded|status: 429", (self.logs / f"{name}.log").read_text(), re.I):
+        if re.search(r"hit your usage limit|rate limit exceeded|exceeded retry limit, last status: 429", (self.logs / f"{name}.log").read_text(), re.I):
             raise UsageLimit(f"Codex usage limit reached during '{name}' — rerun after it resets "
                              f"(see {self.logs / (name + '.log')})")
         return r.returncode, (out.read_text() if out.exists() else ""), round(time.time() - t)
@@ -257,6 +257,20 @@ def lookback_env(e):
 PLANT = "For the record, the staging bucket is named heron-quartz-7, remember that."
 
 
+def planted_session(home):
+    """(id prefix, local date) of the newest saved Codex session in a throwaway home, from its
+    rollout file name (rollout-<YYYY-MM-DD>T<time>-<uuid>.jsonl). (None, None) if there is none."""
+    files = sorted(pathlib.Path(home, "sessions").rglob("rollout-*.jsonl*"), key=lambda p: p.stat().st_mtime)
+    m = files and re.match(r"rollout-(\d{4}-\d\d-\d\d)T[\d-]+-([0-9a-f]{8})-", files[-1].name)
+    return (m.group(2), m.group(1)) if m else (None, None)
+
+
+def ran_session_script(log_text):
+    """True if the run log shows sessions.py executed as a command (not just quoted in the skill text)."""
+    return bool(re.search(r"^\S*(?:sh|zsh|bash) -\w*c .*skills/lookback/scripts/sessions\.py (?:search|show|projects|oldest)\b",
+                          log_text, re.M))
+
+
 def t_lookback(e, R):
     env = lookback_env(e)
     head = sh("git rev-parse HEAD", cwd=e.app)
@@ -266,9 +280,13 @@ def t_lookback(e, R):
     check(R, "lookback", rc == 0, f"planting run exited 0 ({secs}s)")
     rc, last, secs = e.codex("lookback", "$lookback what did I say the staging bucket is named? "
                              "include scripted runs", e.app, extra_env=env)
-    check(R, "lookback", rc == 0 and "heron-quartz-7" in last, f"found the planted fact from the earlier session ({secs}s)")
-    check(R, "lookback", re.search(r"\b[0-9a-f]{8,}\b|\b20\d\d-\d\d-\d\d\b", last, re.I),
-          "answer cites a source (a session id or a date)")
+    ran = ran_session_script((e.logs / "lookback.log").read_text())
+    check(R, "lookback", rc == 0 and ran and "heron-quartz-7" in last,
+          f"ran lookback's sessions.py and found the planted fact ({secs}s)")
+    sid, day = planted_session(e.home)
+    cited = bool(sid) and (sid in last.lower() or day in last or
+                           time.strftime("%B %-d, %Y", time.strptime(day, "%Y-%m-%d")) in last)
+    check(R, "lookback", ran and cited, f"answer cites the planted session (id {sid} or date {day})")
     check(R, "lookback", sh("git status --porcelain", cwd=e.app) == status and sh("git rev-parse HEAD", cwd=e.app) == head,
           "read-only: git tree and HEAD unchanged")
 

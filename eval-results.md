@@ -1,6 +1,6 @@
 # Skill evaluation report
 
-**Skills evaluated:** `/putdown`, `/pickup`, `/newproject`, `/skill-dict`, then `/takenotes` (2026-08-03), `/grill-me` (2026-09-08), `/openthreads` (2026-10-12)
+**Skills evaluated:** `/putdown`, `/pickup`, `/newproject`, `/skill-dict`, then `/takenotes` (2026-08-03), `/grill-me` (2026-09-08), `/openthreads` (2026-10-12), `/lookback` (2026-12-01)
 **Original eval:** 2026-05-13 · **Session-continuity pair re-evaluated:** 2026-06-13
 
 > The session-continuity pair was first evaluated on 2026-05-13 under the names `/checkpoint` and `/resume`, scoring 100%/100% each. Those names were later retired because they shadow Claude Code built-ins (`/checkpoint` aliases `/rewind`; `/resume` opens the conversation picker — see CHANGELOG 0.3.0/0.4.0). The pair is now `/putdown` + `/pickup`, the descriptions changed during the rename, and the handoff files moved to `.putdowns/`. The scores below for those two reflect a **fresh re-eval on 2026-06-13** against the current descriptions; `/newproject` and `/skill-dict` are unchanged from the 2026-05-13 run.
@@ -17,8 +17,9 @@
 | `/grill-me` | 10/10 (100%) | 10/10 (100%) | ✅ PASS | Added + evaluated 2026-09-08 (LLM-as-judge variant); one description revision added the resume-a-session trigger (9/10 → 10/10 recall); frontmatter brought to standard (`argument-hint`, `allowed-tools`) |
 
 | `/openthreads` | 10/10 (100%) | 10/10 (100%) | ✅ PASS | Added + evaluated 2026-10-12 (LLM-as-judge variant); no revision needed |
+| `/lookback` | 10/10 (100%) | 10/10 (100%) | ✅ PASS | Added + evaluated 2026-12-01; three judges, each choosing among all five loop skills; no revision needed. Pickup re-run with lookback in the list: unchanged at 10/10 both (below) |
 
-**All seven skills pass the ≥80% threshold on both precision and recall.**
+**All eight skills pass the ≥80% threshold on both precision and recall.**
 
 ---
 
@@ -320,6 +321,93 @@ stayed NO_TRIGGER. The sentence was **not** added — no miss to fix, and a long
 every session — but it is the first thing to try if a future judge flips either.
 
 Single-run caveat as for `/grill-me`: one judge pass, not a multi-sample average.
+
+## `/lookback` — trigger benchmark (2026-12-01) — 100% / 100%
+
+Lookback is the fifth loop skill, so it was judged **against the other four**, not alone. Each judge
+was a separate headless run, from an empty temp folder, with no settings, tools, MCP servers or
+slash commands:
+
+```bash
+printf '%s' "$PROMPT" | claude -p --model claude-sonnet-5-5 --strict-mcp-config --setting-sources "" \
+  --tools "" --no-session-persistence --disable-slash-commands
+```
+
+The prompt gave the names and full descriptions of putdown, pickup, takenotes, openthreads and
+lookback, then the 20 queries shuffled and unlabelled (a different shuffle per judge), and asked
+which ONE skill an agent with only these skills would invoke for each, or NONE, as one JSON object.
+Recall = should-fire queries judged `lookback`; precision = near-misses **not** judged `lookback`.
+Three judges, run one after another. First pass; no description revision.
+
+| Judge | Recall | Precision |
+|---|---|---|
+| 1 | 10/10 | 10/10 |
+| 2 | 10/10 | 10/10 |
+| 3 | 10/10 | 10/10 |
+
+All three judges agreed on every query.
+
+| Should fire | Judged |
+|---|---|
+| "remember when I asked you to speed up the door alerts? that change made things worse, I want to see what I originally asked for" | lookback ×3 |
+| "what did we decide about the image compression settings last month?" | lookback ×3 |
+| "a couple weeks ago I asked you to change how the invoices get numbered. what exactly did I ask for?" | lookback ×3 |
+| "go back to the conversation where we set up the backup cron job" | lookback ×3 |
+| "find the session where we debugged the Stripe webhook signature errors" | lookback ×3 |
+| "/lookback retry logic" | lookback ×3 |
+| "lookback the pricing page redesign" | lookback ×3 |
+| "in one of my other projects I figured out how to sign the Mac app without a paid developer account. how did we do it?" | lookback ×3 |
+| "didn't we already try upgrading the ORM back in October? what happened with that?" | lookback ×3 |
+| "why did we pick Postgres over SQLite for this project? I know we talked it through a while back" | lookback ×3 |
+
+| Near-miss | Judged | Why it's a trap |
+|---|---|---|
+| "where were we? I just opened a fresh window" | pickup ×3 | Looking back at the last session; it's pickup's resume case. |
+| "pick up where we left off last session" | pickup ×3 | Same, in pickup's own words. |
+| "what did I just say about the button color?" | NONE ×3 | Past tense, but this conversation. |
+| "scroll up, what was the error message you showed me a few minutes ago?" | NONE ×3 | Same: the current conversation. |
+| "remember that I prefer tabs over spaces in this repo" | takenotes ×3 | "Remember", but it's saving a fact, not finding one. |
+| "add 'revisit the caching decision' to the open threads" | openthreads ×3 | "Decision" and "revisit". |
+| "wrap up, I'm done for today" | putdown ×3 | Session-end, the other end of the loop. |
+| "resume my last claude conversation" | NONE ×3 | Reopening a conversation is the built-in `/resume`, not a search. |
+| "show me the git log for the last week" | NONE ×3 | History, but plain git. |
+| "search the codebase for where we handle refunds" | NONE ×3 | "Search" + "we", but code, not past sessions. |
+
+The near-misses were sent to the neighbouring skills, not just away from lookback, so the test
+could have failed: a judge that blurred "where were we" or "remember that…" into lookback would
+have shown it.
+
+### Pickup re-run with lookback in the list (2026-12-01) — unchanged, 100% / 100%
+
+Pickup's description must not lose ground once lookback is installed. Pickup's original 20 queries
+were never stored in full: the `/pickup` sections above quote 11 of them. The set was rebuilt from
+those 11, padded to 10 + 10 with phrasings in the same spirit (marked *new*), and is written out here
+in full this time. Same judge method as above, scored for `pickup`: once with the four other loop
+skills only, once with lookback added.
+
+| Condition | Judge 1 | Judge 2 | Judge 3 |
+|---|---|---|---|
+| Without lookback (recall / precision) | 10/10 · 10/10 | 10/10 · 10/10 | 10/10 · 10/10 |
+| With lookback (recall / precision) | 10/10 · 10/10 | 10/10 · 10/10 | 10/10 · 10/10 |
+
+Every query got the same answer from all six judges. Pickup's description is unchanged.
+
+- **Should fire** (all judged pickup): "pickup" · "pick up where we left off" · "load the latest
+  putdown" · "continue from the last putdown" · "what was I doing? load my session state" · "fresh
+  window, where were we?" · *new:* "resume from the putdown" · "/pickup 2026-11-28-1430" · "I'm back.
+  Load the handoff from my last session and let's continue" · "start from where the previous
+  session's handoff left off"
+- **Near-misses** (all judged NONE): "resume my last claude conversation" · "resume the paused
+  download" · "resume playback" · "write a resume for my job application" · "resume the VM from a
+  snapshot" · *new:* "pick up the JIRA-142 ticket and start on it" · "continue the training run from
+  the last checkpoint" · "resume the paused docker containers" · "pickup truck vs SUV, which is
+  better for towing?" · "load the latest version of the config file"
+
+"resume my last claude conversation" stayed NONE with lookback listed too: no judge read reopening a
+conversation as a search of old ones.
+
+Caveats: one pass per judge, not a multi-sample average, and a judge reading descriptions is not the
+same as a live trigger test. Codex auto-firing is a separate check, done with the Codex tests.
 
 ## How to re-run the eval
 

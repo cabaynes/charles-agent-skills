@@ -40,6 +40,10 @@ def slug(path):
     return str(path).replace("/", "-")
 
 
+# Seconds to wait before each retry of a call that hit the per-minute 429 (tests set this to [0, 0]).
+RATE_LIMIT_WAITS = [90, 180]
+
+
 class UsageLimit(Exception):
     """Codex refused the run for quota reasons: the result says nothing about the skill."""
 
@@ -103,12 +107,27 @@ class Env:
         # --approve-for-me routes that approval through Codex's automatic review instead.
         cmd += (["--approve-for-me"] if approve else []) + ["-"]
         t = time.time()
-        with open(self.logs / f"{name}.log", "w") as log:
-            r = subprocess.run(cmd, input=prompt, env=env, stdout=log, stderr=subprocess.STDOUT,
-                               text=True, timeout=1200)
-        if re.search(r"hit your usage limit|rate limit exceeded|exceeded retry limit, last status: 429", (self.logs / f"{name}.log").read_text(), re.I):
-            raise UsageLimit(f"Codex usage limit reached during '{name}' — rerun after it resets "
-                             f"(see {self.logs / (name + '.log')})")
+        logp = self.logs / f"{name}.log"
+        for attempt in range(len(RATE_LIMIT_WAITS) + 1):
+            with open(logp, "w") as log:
+                r = subprocess.run(cmd, input=prompt, env=env, stdout=log, stderr=subprocess.STDOUT,
+                                   text=True, timeout=1200)
+            text = logp.read_text()
+            if re.search(r"hit your usage limit|rate limit exceeded", text, re.I):
+                raise UsageLimit(f"Codex usage limit reached during '{name}' — rerun after it resets "
+                                 f"(see {logp})")
+            if re.search(r"exceeded retry limit, last status: 429", text, re.I):
+                acted = out.exists() and out.read_text().strip()
+                if acted or attempt >= len(RATE_LIMIT_WAITS):
+                    raise UsageLimit(f"Codex rate limit (429) during '{name}' — rerun after it resets "
+                                     f"(see {logp})")
+                wait = RATE_LIMIT_WAITS[attempt]
+                print(f"  rate-limited during '{name}', retrying in {wait}s "
+                      f"({attempt + 1}/{len(RATE_LIMIT_WAITS)})", flush=True)
+                logp.rename(self.logs / f"{name}.429-{attempt + 1}.log")
+                time.sleep(wait)
+                continue
+            break
         return r.returncode, (out.read_text() if out.exists() else ""), round(time.time() - t)
 
     def close(self):

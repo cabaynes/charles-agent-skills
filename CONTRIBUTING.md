@@ -1,54 +1,56 @@
 # Contributing
 
-PRs are welcome. These skills were authored for a specific personal workflow but improvements that don't break that workflow are appreciated.
+Pull requests are welcome. I built these skills for my own workflow, so the changes most likely to be merged are the ones that make them better without breaking that workflow.
 
 ## What's likely to be merged
 
-- Bug fixes (broken paths, edge-case crashes, typos)
-- Improvements to the description's trigger accuracy (provide eval results — see below)
-- Tightening of body content (less words, same clarity)
-- New troubleshooting entries in `INSTALL.md`
-- Compatibility fixes for non-macOS platforms (`sed -i ''` is BSD-specific, etc.)
-- Portability fixes to `workspace/fanout-memory.sh` (keep `workspace/test-fanout.sh` passing; add a scenario if you fix a bug it didn't catch)
-- Corrections to `workspace/STACK.md` when a Claude Code release changes an install command
+- Bug fixes, like broken paths, edge-case crashes and typos.
+- A skill description that triggers more accurately, with eval results to show it (see below).
+- Shorter skill text that says the same thing just as clearly.
+- New troubleshooting entries in [INSTALL.md](INSTALL.md).
+- Fixes for Linux and WSL. For example, `sed -i ''` only works on macOS.
+- Portability fixes to `workspace/fanout-memory.sh`. Keep `workspace/test-fanout.sh` passing, and add a scenario if you fix a bug it didn't catch.
+- Corrections to `workspace/STACK.md` when a Claude Code release changes an install command.
 
 ## What's unlikely to be merged
 
-- New skills (this repo is curated; consider your own fork)
-- Major restructuring of `/putdown` + `/pickup` (the pair has been eval-validated; changes need eval evidence)
-- Stripping the `~/CLAUDE/` references from comments where they're explaining the original use case
+- New skills. The repo is curated, so your own fork is the better home for those.
+- Big changes to how the Session Continuity Loop works. Its five skills read what each other write and were tested together, so a change like that needs eval evidence.
+- Removing the `~/CLAUDE/` references from comments where they explain the setup the skills came from.
 
-## Before opening a PR
+## Before you open a pull request
 
-1. **Run the eval if you changed a description.** Use the methodology in [eval-results.md](eval-results.md):
-   - Draft 20 trigger queries for the skill (10 should-trigger, 10 should-not-trigger near-misses).
-   - Use an LLM-as-judge to score each query against your revised description.
-   - Report precision and recall in the PR description.
-   - Threshold to merge: ≥80% on both metrics. The current bar is 100% — don't regress it without good reason.
-
-2. **Run the snapshot script.** If you edited a skill in `~/.claude/skills/<name>/` locally (the canonical source for the pair + `/skill-dict`), re-run `scripts/snapshot.sh` to refresh the repo copy. `/newproject` is maintained separately in the repo — edit `claude/newproject/SKILL.md` directly there.
-
-3. **Verify no personal paths leaked back in:**
+1. **Edit the Claude version.** Every skill's source is in `claude/`. The `codex/` folder is generated from it, so never edit `codex/` by hand. After a change, rebuild it and run the spec check:
    ```bash
-   grep -rnE '/Users/charles|Charles' claude/
+   python3 scripts/build-codex.py
+   python3 tests/codex/spec_check.py
    ```
-   Should return zero matches.
+   If the build fails, a Codex overlay in `codex-overlays/` still points at the text you changed. [MAINTAINING.md](MAINTAINING.md#codex-versions) explains how to update it.
 
-4. **One commit per change.** Squashing is fine; mixing unrelated changes in a single commit is not.
+2. **Run the trigger eval if you changed a skill's description.** The method is in [eval-results.md](eval-results.md): write 20 queries for the skill (10 that should trigger it and 10 near misses that shouldn't), have an AI judge score each one against your new description, and put the precision and recall in your pull request. The bar to merge is 80% on both. Every skill scores 100% today, so please don't lower that without a good reason.
 
-## Reporting bugs
+3. **Run the tests for what you touched.**
+   - `lookback`: `cd claude/session-continuity/lookback/scripts && python3 -m unittest test_sessions`
+   - `workspace/`: `bash workspace/test-fanout.sh`
+   - The install commands: `bash tests/install-oneliners.sh` (needs a network connection)
+   - Codex end to end: `python3 tests/codex/run_tests.py <skill>` runs real Codex sessions on your own Codex plan, so it's optional. I'll run the full suite before a release.
 
-Open an issue with:
-- Which skill (`/putdown`, `/pickup`, `/takenotes`, `/openthreads`, `/newproject`, `/skill-dict`, `/grill-me`) or `workspace/fanout-memory.sh`
-- Claude Code version (`/version` in Claude Code)
-- macOS / Linux / WSL
-- A minimal reproduction (the exact query you typed, what you expected, what happened)
+4. **Check that no personal paths slipped in.** This should only show the made-up example paths, `/Users/alice` and `/Users/a`:
+   ```bash
+   grep -rnI '/Users/' claude/ codex/ workspace/
+   ```
 
-## Methodology references
+5. **Keep it to one change per commit.** Squashing is fine; mixing unrelated changes in one commit isn't.
 
-If you want to learn the rubric these skills were built against, the canonical sources are bundled in Anthropic's skill-creator plugin:
+## Reporting a bug
 
-- `~/.claude/plugins/marketplaces/claude-plugins-official/plugins/skill-creator/skills/skill-creator/SKILL.md`
-- `~/.claude/plugins/cache/claude-plugins-official/superpowers/<version>/skills/writing-skills/SKILL.md`
+Open an issue that includes:
 
-The "Trigger description quality" + "Frontmatter completeness" rules drive most of the design decisions you'll see in the skills here.
+- Which skill (`pickup`, `openthreads`, `lookback`, `takenotes`, `putdown`, `newproject`, `grill-me` or `skill-dict`), or `workspace/fanout-memory.sh`.
+- Which tool and version: `claude --version` for Claude Code, or `codex --version` for Codex.
+- Your operating system: macOS, Linux or WSL.
+- A small example that shows the problem: exactly what you typed, what you expected, and what happened.
+
+## Where the rules come from
+
+The skills were written against two guides: Anthropic's `skill-creator` plugin and the `writing-skills` skill in the `superpowers` plugin. Their rules on trigger descriptions and frontmatter drive most of the design choices you'll see here.

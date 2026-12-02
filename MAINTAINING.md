@@ -9,6 +9,18 @@ The release workflow. If you edited a local skill and want the change to show up
 - **Source of truth flows one direction**: local → repo. Never the other way.
 - **`/newproject` is the exception** — it diverges intentionally. Local is hard-coded to `~/CLAUDE/`; the public copy uses `$WORKSPACE_DIR`. `snapshot.sh` skips it.
 
+## How the repo is laid out
+
+```
+claude/            Claude Code versions, and the single source for everything
+codex/             Codex versions, GENERATED from claude/, never edited by hand
+codex-overlays/    only what differs for Codex, one file per skill
+scripts/           snapshot.sh (refresh claude/), build-codex.py (build codex/)
+tests/             install one-liner test; tests/codex/ has the end-to-end Codex tests and spec check
+workspace/         the multi-project workspace pattern these skills assume
+assets/            images used by the README (the loop diagram is a hand-written SVG)
+```
+
 ## Files in this repo, and where each lives canonically
 
 | Repo path | Canonical source | Refreshed by |
@@ -158,7 +170,7 @@ cd ~/CLAUDE/charles-agent-skills && git diff HEAD~1
 ```
 
 After pushing, open the GitHub repo and confirm:
-- The new README content renders correctly
+- The new README content renders correctly, including the animated loop diagram and on a phone
 - The badge images load
 - The eval-results.md table reflects the latest numbers
 - The skill folder structure looks right in the file browser
@@ -181,7 +193,7 @@ You can spawn 4 parallel sub-agents (one per skill, one query batch each) to mak
 - **Snapshot pattern** = local-as-source, repo-as-snapshot. Lets you edit one place (your daily-use copies) and ship without manual copy-pasting. Sanitization runs as part of the snapshot so you can't accidentally publish `/Users/charles/...` paths.
 - **`/newproject` divergence** = the local version assumes Charles's `~/CLAUDE/` workspace + fan-out memory script; the public version reads `$WORKSPACE_DIR` and works without the helper. Maintaining both isn't free, but the alternatives are worse: either ship a Charles-specific skill nobody else can use, or make Charles's local workflow more complex.
 - **`workspace/fanout-memory.sh` divergence** = same reason as `/newproject`. The local helper hard-codes the maintainer's hub path; the public one derives the hub from `$WORKSPACE_DIR`. Behavior is otherwise identical, and `workspace/test-fanout.sh` pins that behavior (seed, fan-out, idempotent re-run, non-universal files left alone, tilde expansion). Any change to the local helper's behavior gets mirrored here by hand, then the test is re-run.
-- **Bundling `/openthreads` + `/takenotes` + `/putdown` + `/pickup` + `/lookback` (the Session Continuity Loop) in `session-continuity/`** = they only work as a set: `/pickup` reads what `/putdown` writes, `/putdown` runs the other two, and `/openthreads` only earns its keep when `/putdown` reconciles its file and `/pickup` reads it. Structural enforcement prevents anyone (including future-you) from installing part of the feature.
+- **Bundling `/pickup` + `/openthreads` + `/lookback` + `/takenotes` + `/putdown` (the Session Continuity Loop) in `session-continuity/`** = they only work as a set: `/pickup` reads what `/putdown` writes, `/putdown` runs the other two, and `/openthreads` only earns its keep when `/putdown` reconciles its file and `/pickup` reads it. Structural enforcement prevents anyone (including future-you) from installing part of the feature.
 - **Eval gate on description changes** = trigger accuracy is the one quality metric that's easy to regress and hard to notice. Running the eval before pushing catches that automatically.
 
 ## Quick reference: the most common commands

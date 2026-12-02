@@ -5,11 +5,11 @@
 set -u
 REPO=https://github.com/cabaynes/charles-agent-skills.git
 LINES=(
-"d=\$(mktemp -d) && git clone --depth 1 $REPO \"\$d\" && mkdir -p ~/.claude/skills && cp -r \"\$d\"/claude/session-continuity/{openthreads,takenotes,putdown,pickup,lookback} ~/.claude/skills/ && rm -rf \"\$d\""
+"d=\$(mktemp -d) && git clone --depth 1 $REPO \"\$d\" && mkdir -p ~/.claude/skills && cp -r \"\$d\"/claude/session-continuity/{pickup,openthreads,lookback,takenotes,putdown} ~/.claude/skills/ && rm -rf \"\$d\""
 "d=\$(mktemp -d) && git clone --depth 1 $REPO \"\$d\" && mkdir -p ~/.claude/skills && cp -r \"\$d\"/claude/newproject ~/.claude/skills/ && rm -rf \"\$d\""
 "d=\$(mktemp -d) && git clone --depth 1 $REPO \"\$d\" && mkdir -p ~/.claude/skills && cp -r \"\$d\"/claude/skill-dict ~/.claude/skills/ && rm -rf \"\$d\""
 "d=\$(mktemp -d) && git clone --depth 1 $REPO \"\$d\" && mkdir -p ~/.claude/skills && cp -r \"\$d\"/claude/grill-me ~/.claude/skills/ && rm -rf \"\$d\""
-"d=\$(mktemp -d) && git clone --depth 1 $REPO \"\$d\" && mkdir -p ~/.agents/skills && cp -r \"\$d\"/codex/{openthreads,takenotes,putdown,pickup,lookback} ~/.agents/skills/ && rm -rf \"\$d\""
+"d=\$(mktemp -d) && git clone --depth 1 $REPO \"\$d\" && mkdir -p ~/.agents/skills && cp -r \"\$d\"/codex/{pickup,openthreads,lookback,takenotes,putdown} ~/.agents/skills/ && rm -rf \"\$d\""
 "d=\$(mktemp -d) && git clone --depth 1 $REPO \"\$d\" && mkdir -p ~/.agents/skills && cp -r \"\$d\"/codex/newproject ~/.agents/skills/ && rm -rf \"\$d\""
 "d=\$(mktemp -d) && git clone --depth 1 $REPO \"\$d\" && mkdir -p ~/.agents/skills && cp -r \"\$d\"/codex/skill-dict ~/.agents/skills/ && rm -rf \"\$d\""
 "d=\$(mktemp -d) && git clone --depth 1 $REPO \"\$d\" && mkdir -p ~/.agents/skills && cp -r \"\$d\"/codex/grill-me ~/.agents/skills/ && rm -rf \"\$d\""

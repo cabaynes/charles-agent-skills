@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented here. Format roughly follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [Unreleased]
+
+### Changed
+
+- **README rewritten for first-time visitors:** what the skills are and how they're tested come first, then an animated
+  diagram of the loop (`assets/session-continuity-loop.svg`), then each skill in the order you use it. Nothing scrolls
+  sideways on a phone. The repo layout moved to MAINTAINING.md.
+- **CONTRIBUTING.md rewritten:** lookback added, the loop treated as one set of five, contributor steps that edit
+  `claude/` and rebuild `codex/`, and a personal-path check that matches what the repo actually contains.
+- **The loop is listed in order of use everywhere** (pickup, openthreads, lookback, takenotes, putdown): README,
+  INSTALL.md, the loop guide, workspace/README.md, MAINTAINING.md and the install test. Install commands copy the
+  same folders as before.
+
 ## [0.12.0] — 2026-12-01
 
 ### Added

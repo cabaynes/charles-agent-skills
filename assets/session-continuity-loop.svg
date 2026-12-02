@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="740" viewBox="0 0 640 740" role="img" aria-labelledby="t d">
+  <title id="t">The Session Continuity Loop</title>
+  <desc id="d">Five skills in a loop: pickup, openthreads, takenotes and putdown around the outside, in the order you use them, with lookback in the middle for any time you need something from an earlier session. Memory survives every session.</desc>
+  <defs>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="12"/>
+    </filter>
+  </defs>
+  <style>
+    text { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; font-size: 24px; }
+    .label { fill: #00FF44; }
+    .tag { fill: #FFC300; }
+    .k { fill: rgba(0,255,68,.45); }
+    .box { fill: none; stroke: rgba(0,255,68,.35); stroke-width: 3; animation: box 8s infinite; animation-delay: var(--d); }
+    .halo { fill: none; stroke: #FFC300; stroke-width: 10; opacity: 0; filter: url(#glow); animation: halo 8s infinite; animation-delay: var(--d); }
+    .name { fill: #00FF44; text-anchor: middle; dominant-baseline: central; animation: name 8s infinite; animation-delay: var(--d); }
+    @keyframes box  { 0%, 22% { stroke: #FFC300; } 30%, 100% { stroke: rgba(0,255,68,.35); } }
+    @keyframes halo { 0%, 22% { opacity: .55; } 30%, 100% { opacity: 0; } }
+    @keyframes name { 0%, 22% { fill: #FFC300; } 30%, 100% { fill: #00FF44; } }
+    .dot { animation: mv 8s linear infinite; }
+    @keyframes mv {
+      0%   { transform: translate(175px, 230px); }
+      25%  { transform: translate(465px, 230px); }
+      50%  { transform: translate(465px, 560px); }
+      75%  { transform: translate(175px, 560px); }
+      100% { transform: translate(175px, 230px); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .box, .halo, .name, .dot { animation: none; }
+      .dot { transform: translate(175px, 230px); }
+    }
+  </style>
+
+  <rect x="1.5" y="1.5" width="637" height="737" rx="28" fill="#003CFF" stroke="#00FF44" stroke-width="3"/>
+  <text class="label" x="60" y="80">/session-continuity loop</text>
+
+  <!-- connectors: pickup → openthreads → takenotes → putdown → back to pickup -->
+  <rect class="k" x="290" y="229" width="60" height="3"/>
+  <rect class="k" x="464" y="290" width="3" height="210"/>
+  <rect class="k" x="290" y="559" width="60" height="3"/>
+  <rect class="k" x="174" y="290" width="3" height="210"/>
+
+  <g style="--d: 0s">
+    <rect class="halo" x="60" y="170" width="230" height="120" rx="18"/>
+    <rect class="box" x="61.5" y="171.5" width="227" height="117" rx="18"/>
+    <text class="name" x="175" y="230">pickup</text>
+  </g>
+  <g style="--d: 2s">
+    <rect class="halo" x="350" y="170" width="230" height="120" rx="18"/>
+    <rect class="box" x="351.5" y="171.5" width="227" height="117" rx="18"/>
+    <text class="name" x="465" y="230">openthreads</text>
+  </g>
+  <g style="--d: 3s">
+    <rect class="halo" x="205" y="335" width="230" height="120" rx="18"/>
+    <rect class="box" x="206.5" y="336.5" width="227" height="117" rx="18"/>
+    <text class="name" x="320" y="395">lookback</text>
+  </g>
+  <g style="--d: 4s">
+    <rect class="halo" x="350" y="500" width="230" height="120" rx="18"/>
+    <rect class="box" x="351.5" y="501.5" width="227" height="117" rx="18"/>
+    <text class="name" x="465" y="560">takenotes</text>
+  </g>
+  <g style="--d: 6s">
+    <rect class="halo" x="60" y="500" width="230" height="120" rx="18"/>
+    <rect class="box" x="61.5" y="501.5" width="227" height="117" rx="18"/>
+    <text class="name" x="175" y="560">putdown</text>
+  </g>
+
+  <g class="dot">
+    <circle r="12" fill="#FF00BB" filter="url(#glow)" opacity=".9"/>
+    <circle r="12" fill="#FF00BB"/>
+  </g>
+
+  <text class="tag" x="60" y="690">memory survives every session</text>
+</svg>

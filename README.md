@@ -101,6 +101,22 @@ Keeps a tidy catalog of every skill and plugin you've installed, with one entry 
 
 More in [its README](claude/skill-dict/README.md).
 
+## The workspace these skills assume
+
+Each skill works on a single project folder. Together, they work best on a **multi-project workspace**: one root folder with a short umbrella `CLAUDE.md`, one subfolder per project, and a shared memory hub that a small script links into every project, so a preference you write once applies everywhere.
+
+`/newproject` builds each project folder, and `/takenotes` decides whether a note belongs to the hub or to one project. `/pickup` and `/putdown` carry sessions across the gaps, `/openthreads` keeps each project's backlog where the next session will see it, and `/grill-me` makes you defend a plan before any of that starts.
+
+The [`workspace/`](workspace/) folder has the whole setup: a copy-and-paste guide, the `fanout-memory.sh` helper that `/newproject` and `/takenotes` look for, an umbrella `CLAUDE.md` template, a test script that proves the helper works on your machine, and [`STACK.md`](workspace/STACK.md), the rest of my tool stack in install order.
+
+To set someone else up, or to let Claude do it for you, point Claude at the guide and say "set me up like this":
+
+```
+https://raw.githubusercontent.com/cabaynes/charles-agent-skills/main/workspace/README.md
+```
+
+The guide opens with a section written for a Claude agent setting things up on a person's behalf.
+
 ## Install
 
 Use the section for your tool. If you use both, install each version into its own tool. A handoff saved in a repo's `.putdowns/` folder can be picked up by either one.
@@ -192,22 +208,6 @@ Before porting, Codex itself reviewed every skill without changing anything. Its
 - **A behavior rubric** graded each skill's output against the skill's own rules.
 
 Most Codex tests run a skill by name. `lookback` was also tested on whether Codex picks it up on its own: in all 5 prompts that never named it, the run log shows Codex opening its SKILL.md. Details are in [tests/codex/RESULTS.md](tests/codex/RESULTS.md).
-
-## The workspace these skills assume
-
-Each skill works on a single project folder. Together, they work best on a **multi-project workspace**: one root folder with a short umbrella `CLAUDE.md`, one subfolder per project, and a shared memory hub that a small script links into every project, so a preference you write once applies everywhere.
-
-`/newproject` builds each project folder, and `/takenotes` decides whether a note belongs to the hub or to one project. `/pickup` and `/putdown` carry sessions across the gaps, `/openthreads` keeps each project's backlog where the next session will see it, and `/grill-me` makes you defend a plan before any of that starts.
-
-The [`workspace/`](workspace/) folder has the whole setup: a copy-and-paste guide, the `fanout-memory.sh` helper that `/newproject` and `/takenotes` look for, an umbrella `CLAUDE.md` template, a test script that proves the helper works on your machine, and [`STACK.md`](workspace/STACK.md), the rest of my tool stack in install order.
-
-To set someone else up, or to let Claude do it for you, point Claude at the guide and say "set me up like this":
-
-```
-https://raw.githubusercontent.com/cabaynes/charles-agent-skills/main/workspace/README.md
-```
-
-The guide opens with a section written for a Claude agent setting things up on a person's behalf.
 
 ## Contributing
 

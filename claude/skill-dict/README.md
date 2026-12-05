@@ -72,12 +72,21 @@ Trigger-accuracy benchmark: 100% precision and 100% recall on a 20-query test se
 
 ## Install
 
-See the root [INSTALL.md](../../INSTALL.md). Quick version:
+One line, works on a fresh machine (clones to a temp folder, copies the skill, cleans up), then create the library folders:
+
+```bash
+d=$(mktemp -d) && git clone --depth 1 https://github.com/cabaynes/charles-agent-skills.git "$d" && mkdir -p ~/.claude/skills && cp -r "$d"/claude/skill-dict ~/.claude/skills/ && rm -rf "$d"
+mkdir -p ~/skills-library/{plugins,authored}
+```
+
+Or, from a clone you already have:
 
 ```bash
 mkdir -p ~/.claude/skills
 cp -r charles-agent-skills/claude/skill-dict ~/.claude/skills/
 mkdir -p ~/skills-library/{plugins,authored}
 ```
+
+More options (Codex, a different library path) in the root [INSTALL.md](../../INSTALL.md).
 
 Then close your Claude Code window and open a fresh one, and run `/skill-dict sync` to seed the library from your installed plugins.

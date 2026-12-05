@@ -77,12 +77,21 @@ Trigger-accuracy benchmark: 100% precision and 100% recall on a 20-query test se
 
 ## Install
 
-See the root [INSTALL.md](../../INSTALL.md). Quick version:
+One line, works on a fresh machine (clones to a temp folder, copies the skill, cleans up), then tell it where your projects live:
+
+```bash
+d=$(mktemp -d) && git clone --depth 1 https://github.com/cabaynes/charles-agent-skills.git "$d" && mkdir -p ~/.claude/skills && cp -r "$d"/claude/newproject ~/.claude/skills/ && rm -rf "$d"
+export WORKSPACE_DIR=~/projects  # in your shell rc, so it persists
+```
+
+Or, from a clone you already have:
 
 ```bash
 mkdir -p ~/.claude/skills
 cp -r charles-agent-skills/claude/newproject ~/.claude/skills/
 export WORKSPACE_DIR=~/projects  # in your shell rc, so it persists
 ```
+
+More options (Codex, the fan-out helper) in the root [INSTALL.md](../../INSTALL.md).
 
 Then close your Claude Code window and open a fresh one.

@@ -43,9 +43,19 @@ Trigger-accuracy benchmark, LLM-as-judge over 20 queries (10 realistic should-tr
 
 ## Install
 
+One line, works on a fresh machine (clones to a temp folder, copies the skill, cleans up):
+
+```bash
+d=$(mktemp -d) && git clone --depth 1 https://github.com/cabaynes/charles-agent-skills.git "$d" && mkdir -p ~/.claude/skills && cp -r "$d"/claude/grill-me ~/.claude/skills/ && rm -rf "$d"
+```
+
+Or, from a clone you already have:
+
 ```bash
 mkdir -p ~/.claude/skills
 cp -r charles-agent-skills/claude/grill-me ~/.claude/skills/
 ```
+
+More options (Codex) in the root [INSTALL.md](../../INSTALL.md).
 
 Then close your Claude Code window and open a fresh one. Say "grill me about ..." or type `/grill-me <topic>`.

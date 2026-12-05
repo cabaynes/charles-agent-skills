@@ -14,6 +14,9 @@ All notable changes to this project will be documented here. Format roughly foll
 - **The loop is listed in order of use everywhere** (pickup, openthreads, lookback, takenotes, putdown): README,
   INSTALL.md, the loop guide, workspace/README.md, MAINTAINING.md and the install test. Install commands copy the
   same folders as before.
+- **Each skill's README now leads with the one-line installer** (the same line as INSTALL.md, which works on a fresh
+  machine), with the copy-from-a-clone commands second. Covers the loop guide, `/newproject`, `/skill-dict` and
+  `/grill-me`.
 
 ## [0.12.0] — 2026-12-01
 

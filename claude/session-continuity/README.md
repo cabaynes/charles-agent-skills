@@ -187,12 +187,19 @@ It was additionally validated **behaviourally**: subagents ran it against a sand
 
 ## Install
 
-See the root [INSTALL.md](../../INSTALL.md). Quick version:
+All five go together. One line, works on a fresh machine (clones to a temp folder, copies the five, cleans up):
 
 ```bash
-# The Session Continuity Loop — all five go together:
+d=$(mktemp -d) && git clone --depth 1 https://github.com/cabaynes/charles-agent-skills.git "$d" && mkdir -p ~/.claude/skills && cp -r "$d"/claude/session-continuity/{pickup,openthreads,lookback,takenotes,putdown} ~/.claude/skills/ && rm -rf "$d"
+```
+
+Or, from a clone you already have:
+
+```bash
 mkdir -p ~/.claude/skills
 cp -r charles-agent-skills/claude/session-continuity/{pickup,openthreads,lookback,takenotes,putdown} ~/.claude/skills/
 ```
+
+More options (Codex, symlinks, verifying) in the root [INSTALL.md](../../INSTALL.md).
 
 Then close your Claude Code window and open a fresh one.

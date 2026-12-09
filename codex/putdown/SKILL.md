@@ -12,7 +12,7 @@ description: Writes a session handoff file that a fresh Codex session reads via 
 
 The user is about to start a fresh chat. Your job: capture **everything a new agent would need** so the next session loses no momentum.
 
-> A stray `.checkpoints/` folder, if you see one, is the pre-2026-06-13 name for `.putdowns/` — treat it as a putdown.
+> A stray `.checkpoints/` folder is the old name for `.putdowns/`: treat its files as putdowns.
 
 ## Step 0 — Announce what's about to run
 

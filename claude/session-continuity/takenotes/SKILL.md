@@ -18,7 +18,7 @@ Write this session's durable knowledge somewhere it survives a `/clear`.
 This is **not** a transcript dump. It is a harvest, a reconcile, and a routing decision.
 
 The value of this skill over a plain "save that to memory" is **Step 3**. Anyone can append a new
-fact. Almost nobody goes back and checks whether what's already stored is still true. Do not skip it.
+fact. Almost nobody goes back and checks whether what's already stored is still true.
 
 ---
 
@@ -173,7 +173,7 @@ Look for:
 - **Dead ends.** What was tried that didn't work, and the reason. This is the highest-value and most
   frequently lost category: the difference between a future session losing 20 minutes or zero.
 - **Operational findings.** What you now know about the tools, access, and environment that you
-  didn't know when the session started. **Step 2a is a required pass — do not skip it.**
+  didn't know when the session started. Step 2a covers these.
 - **Corrections.** If the user pushed back on your approach, that's `feedback`.
 - **Facts about the user** — role, expertise, tools, what they're building. That's `user`.
 - **Project state** — what works, what's deferred, what's blocked, what's ruled out. That's `project`.
@@ -200,7 +200,7 @@ learned about tools, access, and this machine. It is the category most reliably 
 doesn't feel like a finding: by the time you write the summary the tool is working, and the hour
 spent getting there has stopped feeling like knowledge.
 
-Answer this question out loud, every run:
+Check this question before moving on:
 
 > **What do I know about operating in this environment now that I didn't know when this session
 > started — about which tool to reach for, what it can't do, what it needs, or where its settings

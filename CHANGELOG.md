@@ -17,6 +17,14 @@ All notable changes to this project will be documented here. Format roughly foll
 - **Each skill's README now leads with the one-line installer** (the same line as INSTALL.md, which works on a fresh
   machine), with the copy-from-a-clone commands second. Covers the loop guide, `/newproject`, `/skill-dict` and
   `/grill-me`.
+- **putdown:** the rename history at the top (`/checkpoint` to `/putdown`, June 2026) is now one line telling the
+  agent to treat a stray `.checkpoints/` folder as putdowns. The rest was history the agent didn't need on every run.
+- **takenotes:** dropped the repeated "do not skip it" lines and changed "answer this question out loud, every run" to
+  "check this question before moving on". Current models follow a rule stated once, and they already think before
+  they answer, so writing the answer out only added output. Found with `/doctor prompt-audit`.
+- **Trigger evals re-run for putdown and takenotes** on the descriptions this release ships (both had changed since
+  their last test): 10/10 recall and 10/10 precision from each of three judges choosing among all five loop skills.
+  Details in eval-results.md.
 
 ## [0.12.0] — 2026-12-01
 

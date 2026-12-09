@@ -1,7 +1,7 @@
 # Skill evaluation report
 
 **Skills evaluated:** `/putdown`, `/pickup`, `/newproject`, `/skill-dict`, then `/takenotes` (2026-08-03), `/grill-me` (2026-09-08), `/openthreads` (2026-10-12), `/lookback` (2026-12-01)
-**Original eval:** 2026-05-13 · **Session-continuity pair re-evaluated:** 2026-06-13
+**Original eval:** 2026-05-13 · **Session-continuity pair re-evaluated:** 2026-06-13 · **`/putdown` and `/takenotes` re-evaluated on their current descriptions:** 2026-12-09
 
 > The session-continuity pair was first evaluated on 2026-05-13 under the names `/checkpoint` and `/resume`, scoring 100%/100% each. Those names were later retired because they shadow Claude Code built-ins (`/checkpoint` aliases `/rewind`; `/resume` opens the conversation picker — see CHANGELOG 0.3.0/0.4.0). The pair is now `/putdown` + `/pickup`, the descriptions changed during the rename, and the handoff files moved to `.putdowns/`. The scores below for those two reflect a **fresh re-eval on 2026-06-13** against the current descriptions; `/newproject` and `/skill-dict` are unchanged from the 2026-05-13 run.
 
@@ -9,11 +9,11 @@
 
 | Skill | Recall | Precision | Verdict | Notes |
 |---|---|---|---|---|
-| `/putdown` | 10/10 (100%) | 10/10 (100%) | ✅ PASS | Re-evaluated 2026-06-13 under current name + description |
+| `/putdown` | 10/10 (100%) | 10/10 (100%) | ✅ PASS | Re-evaluated 2026-12-09 on the current description: three judges, each choosing among all five loop skills (below). Earlier run: 2026-06-13 |
 | `/pickup` | 10/10 (100%) | 10/10 (100%) | ✅ PASS | Re-evaluated 2026-06-13; one revision to recover a fresh-window phrasing (below) |
 | `/newproject` | 9/10 (90%) → 10/10 expected | 10/10 (100%) | ✅ PASS (revised) | Description rewritten with explicit "do NOT" guards; added `argument-hint` + `allowed-tools` |
 | `/skill-dict` | 10/10 (100%) | 10/10 (100%) | ✅ PASS | Description tightened; subcommand bodies extracted to `references/`; body reduced from ~1500 → 440 words. Re-evaluated 2026-11-01 after adding a "Do NOT use" clause and the update-check trigger: 10/10 both, three judges (below) |
-| `/takenotes` | 10/10 (100%) | 10/10 (100%) | ✅ PASS | Added + evaluated 2026-08-03. Also validated behaviourally against a poisoned-memory sandbox (below) |
+| `/takenotes` | 10/10 (100%) | 10/10 (100%) | ✅ PASS | Added + evaluated 2026-08-03. Re-evaluated 2026-12-09 on the current description: three judges, all five loop skills (below). Also validated behaviourally against a poisoned-memory sandbox (below) |
 | `/grill-me` | 10/10 (100%) | 10/10 (100%) | ✅ PASS | Added + evaluated 2026-09-08 (LLM-as-judge variant); one description revision added the resume-a-session trigger (9/10 → 10/10 recall); frontmatter brought to standard (`argument-hint`, `allowed-tools`) |
 | `/openthreads` | 10/10 (100%) | 10/10 (100%) | ✅ PASS | Added + evaluated 2026-10-12 (LLM-as-judge variant); no revision needed |
 | `/lookback` | 10/10 (100%) | 10/10 (100%) | ✅ PASS | Added + evaluated 2026-12-01; three judges, each choosing among all five loop skills; no revision needed. Pickup re-run with lookback in the list: unchanged at 10/10 both (below) |
@@ -407,6 +407,67 @@ conversation as a search of old ones.
 
 Caveats: one pass per judge, not a multi-sample average, and a judge reading descriptions is not the
 same as a live trigger test. Codex auto-firing is a separate check, done with the Codex tests.
+
+## `/putdown` and `/takenotes`: re-check on current descriptions (2026-12-09), 100% / 100%
+
+Both descriptions had changed since they were last tested. The `/putdown` result above was for its
+2026-06-13 description. The `/takenotes` one was for its 2026-08-03 description, before it
+picked up "working out how a tool or permission actually behaves, hitting a roadblock" on
+2026-09-15. So both were tested again on the descriptions this release ships.
+
+Same setup as the lookback run: three separate headless judges (`claude-sonnet-5-5`, no settings,
+tools or slash commands). Each one got all five loop skills' descriptions and 20 new queries,
+shuffled and unlabelled, with a different shuffle per judge. Each judge named the one skill it
+would invoke for each query, or NONE. Recall counts the should-fire queries judged as the target
+skill, and precision counts the near-misses that weren't.
+
+| Skill | Judge 1 | Judge 2 | Judge 3 |
+|---|---|---|---|
+| `/putdown` | 10/10 · 10/10 | 10/10 · 10/10 | 10/10 · 10/10 |
+| `/takenotes` | 10/10 · 10/10 | 10/10 · 10/10 | 10/10 · 10/10 |
+
+The judges weren't just saying no to everything. Every near-miss that belongs to a neighbour went
+to that neighbour, all three times: "where were we? load the last handoff" to `/pickup`, "what did we
+decide about the pricing tiers two weeks ago?" to `/lookback`, "add 'renew the SSL cert' to the
+open threads" to `/openthreads`, and "remember that the staging API key rotates monthly" to
+`/takenotes`. In the takenotes run, "wrap up the session, I'm heading out" went to `/putdown`.
+
+**`/putdown` queries**
+- **Should fire:** "putdown" · "ok I'm calling it for tonight, wrap this session up" · "context is
+  getting pretty full, let's hand off to a fresh window" · "I have to step away for a few hours, save
+  where we are so the next session can carry on" · "before I /clear, capture everything a new
+  session would need" · "let's end the session here and push everything" · "write the handoff file
+  and commit" · "gotta run to a meeting, put this down cleanly" · "we're about half way through the
+  context window, time to put it down" · "done for the day. make sure nothing's left unpushed and
+  leave notes for tomorrow"
+- **Near-misses** (none judged putdown): "pause the render, I'll resume it later" · "stop the dev
+  server and the file watcher" · "suspend the VM, I need the RAM back" · "commit this file and push
+  it" · "write a handoff document for the contractor taking over the payroll integration" ·
+  "summarize this meeting transcript into action items" · plus the four neighbour queries above
+
+**`/takenotes` queries**
+- **Should fire:** "takenotes" · "remember that I prefer pnpm over npm in this repo" · "save what we
+  learned this session to memory" · "we finally figured out the OAuth redirect issue, make sure
+  future sessions know how" · "note that the Shopify API rate-limits at 2 calls per second on this
+  plan" · "update CLAUDE.md with the build command we worked out" · "that took an hour to get the
+  permissions working, record how it actually behaves" · "we decided to drop Redis for SQLite;
+  record that decision and why" · "the memory note about the staging server is wrong now, fix it" ·
+  "capture the dead ends we hit today so nobody tries them again"
+- **Near-misses** (none judged takenotes): "turn this lecture transcript into study notes" · "remind
+  me to email the accountant on Friday" · "what's in my memory files right now?" · "write a README
+  for this module" · "write the repro steps into the GitHub issue" · "I've hit a roadblock, the build
+  fails with a linker error, help me debug it" · "wrap up the session, I'm heading out" · "add
+  'migrate the cron job' to the open threads list" · "what did I tell you about the venue last
+  month?" · "pick up where we left off yesterday"
+
+The roadblock query was the one to watch. "Hitting a roadblock" is in the takenotes description, so
+it could have pulled in ordinary debugging requests. All three judges left it alone.
+
+The same release trimmed some wording inside both skills (a rename note in putdown, and repeated
+"do not skip it" lines and an "answer out loud" instruction in takenotes). Those edits don't change
+either description, so they don't affect these scores.
+
+Caveats: one pass per judge, and a judge reading descriptions isn't the same as a live trigger test.
 
 ## How to re-run the eval
 

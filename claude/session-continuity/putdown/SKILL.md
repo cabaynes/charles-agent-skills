@@ -15,7 +15,7 @@ allowed-tools:
 
 The user is about to clear the context window and start fresh. Your job: capture **everything a new agent would need** so the next session loses no momentum.
 
-> Renamed from `/checkpoint` on 2026-06-12 (paired with `/resume` → `/pickup`) because those names shadow Claude Code built-ins (`/checkpoint` aliases `/rewind`; `/resume` opens the conversation picker). On 2026-06-13 the handoff files also moved from `.checkpoints/` → `.putdowns/` to drop the old term entirely. If you ever see a stray `.checkpoints/` folder, it predates the move — treat it as a putdown.
+> A stray `.checkpoints/` folder is the old name for `.putdowns/`: treat its files as putdowns.
 
 ## Step 0 — Announce what's about to run
 

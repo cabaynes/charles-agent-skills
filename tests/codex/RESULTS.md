@@ -113,9 +113,11 @@ Session Continuity Loop rather than on its own.
   scenario re-ran on the ChatGPT plan: **4/4**. [last-run.json](last-run.json) stays at the 42/42
   full run.
 - **2026-12-09 (Unreleased), after trimming putdown's rename note and takenotes' "do not skip it" and
-  "answer out loud" lines:** the Codex text of `putdown` and `takenotes` changed, so the default run
-  went again on the ChatGPT plan (Codex CLI `0.160.0`): grill-me, takenotes, openthreads and putdown,
-  **29/29**. [last-run.json](last-run.json) stays at the 42/42 full run.
+  "answer out loud" lines:** the Codex text of `putdown` and `takenotes` changed, so a full run started
+  on the ChatGPT plan (Codex CLI `0.160.0`). It was cut off after the putdown scenario, before pickup,
+  lookback, newproject and skill-dict, so it never printed a total or wrote last-run.json. Every check
+  it reached passed: grill-me, takenotes, openthreads and putdown, **29/29**, which covers both
+  changed skills. [last-run.json](last-run.json) stays at the 46/46 full run of 0.12.0.
 - **2026-11-01 (0.11.6), after skill-dict's description gained its "Do NOT use" clause:** only
   `skill-dict`'s Codex text changed, so its scenario re-ran on the ChatGPT plan: **4/4**. A
   truncated full run in the same session also passed every check it reached (grill-me, takenotes,

@@ -58,6 +58,10 @@ read what's relevant first, and don't ask the user anything the material already
   assumes Y. How do you want to reconcile that?"
 - Raise the edge cases and dependencies you find yourself; don't wait for the user to think of them.
 
+**Facts are your job; decisions are the user's.** Never ask the user for something you could look
+up (what the code does, what a file says, whether a tool is installed). Look it up, then ask only
+about what to do with it. The session can't end with facts parked as "not checked".
+
 Use whatever search and read tools are available, and check that a command-line tool is installed
 before relying on it.
 
@@ -70,8 +74,10 @@ the result their plan would produce?"
 
 Keep the interrogation's state in `grill-me-sessions/<plan-name>.grill.md` in the current working
 directory. It is the source of truth for what has been discussed, decided, and deferred, and it is
-how the user picks up in a later conversation. Update it whenever a topic changes status or a new
-thread opens — not after every message.
+how the user picks up in a later conversation, and the only record that survives if the context
+runs out mid-session. **Save after every reply the user gives, before you ask the next round**:
+record what they answered and decided, move any branch whose status changed, and add new threads.
+If a save fails, say so and keep the answers visible in chat; don't carry on as if it was saved.
 
 ```markdown
 # Grill Session: <plan name>
@@ -115,12 +121,14 @@ Domain: <the domain/scope the user set at the start>
 
 **New session**, in this order:
 
-1. Ask for a **short plan name** for the session file (e.g. "db-migration"). Don't pick one
-   yourself, and don't create the file until the user has given it.
-2. Get the plan in a few sentences — ask, or take it from what the user already said.
+1. Get the plan in a few sentences — ask, or take it from what the user already said.
+2. Name the session file from the topic, or use the name the user gave (e.g.
+   `db-migration.grill.md`), create it, and
+   tell the user the path in one line. If a file with that name already exists, ask whether to
+   resume it or start a new one under a different name; never overwrite it.
 3. Name the domain (product, software, creative, business, …) and confirm it.
 4. List the major branches you want to explore, drawn from that domain, so the user can see the
-   terrain, add topics, or reorder them.
+   terrain, add topics, or reorder them. Fold steps 3 and 4 into the first round when you can.
 
 When the topic is a concrete task ("migrate the database", "build a CLI tool"), the branches cover
 the user's *approach* to it: the goals, what "done" looks like, inputs and outputs, what could go
@@ -130,8 +138,31 @@ wrong, the priority order. Do not start the task.
 
 ## The interview
 
-Work one branch at a time: **understand** the user's thinking, **probe** it, **challenge** what you
-think is wrong, then close the branch in one of three states:
+Treat the plan as a **tree of decisions**: each decision has others hanging off it. Work it in
+**rounds**. A round asks every question that can be answered now, meaning its prerequisites are
+already settled, and nothing else. A question that depends on an answer still open belongs in a
+later round. Ask the round, wait for the answers, save, then work out the next round from scratch:
+settled answers unlock new questions, and a surprising answer can reopen a branch.
+
+Format a round like this, numbering questions across the whole session:
+
+```
+❓ **Q1 - <short title>**: <the question, with options when there are clear ones>
+
+➡️ <your recommended answer, and why in a sentence>
+
+---
+
+❓ **Q2 - <short title>**: …
+```
+
+Word each question so that "yes" accepts your recommendation, so the user can reply by number
+("1 yes, 2 the second option, 3 no, because…"). Facts never go in a round as questions; look them
+up first (see "Do your homework first"). If the user asks for one question at a time, switch and
+keep the same format.
+
+Within each branch, **understand** the user's thinking, **probe** it, **challenge** what you think
+is wrong, then close it in one of three states:
 
 - **DECIDED** — the user made a clear decision and you both understand the rationale. Read it
   back to confirm: "So the decision is X because Y. Correct?"
@@ -175,7 +206,11 @@ is an informed choice, not an accidental skip.
 
 ## Wrapping up
 
-When every branch is decided, resolved, or consciously deferred, finish the session file: set
-Status to `complete`, rewrite the Summary as a comprehensive overview, make sure every topic has a
-clear status, and list the DEFERRED items prominently as open risks. Then tell the user the session
-is complete and point them to the file.
+The interview is done when no questions are left to ask: every branch decided, resolved, or
+consciously deferred, and every fact looked up. Play back the shared understanding in a few lines
+and ask the user to confirm it. Running out of questions is not the user's go-ahead, and nothing
+gets built until they confirm.
+
+Then finish the session file: set Status to `complete`, rewrite the Summary as a comprehensive
+overview, make sure every topic has a clear status, and list the DEFERRED items prominently as open
+risks. Tell the user the session is complete and point them to the file.

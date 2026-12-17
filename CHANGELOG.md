@@ -22,6 +22,12 @@ All notable changes to this project will be documented here. Format roughly foll
 - **takenotes:** dropped the repeated "do not skip it" lines and changed "answer this question out loud, every run" to
   "check this question before moving on". Current models follow a rule stated once, and they already think before
   they answer, so writing the answer out only added output. Found with `/doctor prompt-audit`.
+- **grill-me asks in rounds**, taken from Matt Pocock's `grilling` skill. Each round asks every question that can be
+  answered now, numbered, with a recommended answer, and worded so that "yes" accepts it. It also saves the session
+  file after every reply instead of when a topic closes, names the file from the topic instead of asking for a name,
+  looks facts up instead of asking for them, and waits for you to confirm what you agreed before anything gets built.
+  The grill-me README's Origins section now credits Matt Pocock and lists what was adapted. The description didn't
+  change, so the trigger eval still applies; the new behaviour was checked on nine scenarios (eval-results.md).
 - **Trigger evals re-run for putdown and takenotes** on the descriptions this release ships (both had changed since
   their last test): 10/10 recall and 10/10 precision from each of three judges choosing among all five loop skills.
   Details in eval-results.md.

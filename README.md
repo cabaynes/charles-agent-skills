@@ -83,7 +83,7 @@ More in [its README](claude/newproject/README.md).
 
 ### `/grill-me`
 
-Turns the agent into a sharp, friendly interrogator for any plan, design, or idea: it asks the questions you're avoiding, one thread at a time, and keeps a written record of what was decided.
+Turns the agent into a sharp, friendly interrogator for any plan, design, or idea: it asks the questions you're avoiding in short numbered rounds, each with a recommended answer, and keeps a written record of what was decided. Adapted from Matt Pocock's grill-me.
 
 **When to use it:** Before you build. Bring a plan, a design, or a business idea you want stress-tested. Its one hard rule: it never does the task itself, only interrogates it.
 

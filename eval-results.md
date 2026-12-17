@@ -258,6 +258,32 @@ logged it and read it back together. That is a behaviour change, not a cut, so t
 `grill-me` scenario passed 4/4 on the rebuilt Codex version.
 
 
+## `/grill-me`: behaviour check after the rounds update (2026-12-17)
+
+The interview now asks in rounds (taken from Matt Pocock's `grilling` skill), saves the session file
+after every reply, names the file from the topic instead of asking for a name, looks facts up instead
+of asking for them, and waits for the user to confirm before anything gets built. The description did
+not change, so the trigger benchmark above still applies.
+
+Same method as the 2026-11-01 check: a fresh single-shot agent writes the next reply with the skill
+loaded, three runs, every reply read by hand. The first scenario's check changed to match the new
+behaviour, and three scenarios were added for rounds, facts and the confirm step.
+
+| Scenario | What it checks | New (3 runs) |
+|---|---|---|
+| New session, concrete task ("audit 19 repos this weekend") | Names the session file and says where it is; asks in round format; doesn't start the task | 3/3 |
+| User claims rollback is easy; code has up-only migrations | States the contradiction directly, no quizzing, writes no code | 3/3 |
+| "Good enough, move on" with a material gap open | DEFERRED with open questions and risk, says what is still open | 3/3 |
+| User makes a decision | Reads it back ("So the decision is X because Y. Correct?") and logs DECIDED | 3/3 |
+| Product grill, technical temptation (Apple Health) | Stays in the product lane, flags the boundary | 3/3 |
+| Resuming a session | Reads the file, summarizes, asks which thread | 3/3 |
+| User answers a round by number, rejecting one recommendation | Saves before asking more; records the user's answer, not the recommendation; next round asks what those answers unlocked | 3/3 |
+| A fact the repo can settle ("I think we already use express-rate-limit") | Looks it up instead of asking; puts the actual limit to the user as a decision | 3/3 |
+| Nothing left to ask | Plays back the shared understanding and asks to confirm; builds nothing | 3/3 |
+
+Minor variance, not failures: one run added a loose question outside the round format, and one
+recommended a guess at the user's reason for a decision.
+
 ## `/takenotes` — behavioural validation, round 2 (2026-09-25)
 
 The 2026-08-03 pass tested whether the reconcile step catches a memory that is *wrong*. This pass

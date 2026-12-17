@@ -112,6 +112,9 @@ Session Continuity Loop rather than on its own.
 - **2026-11-01 (0.11.7), after shortening `grill-me`:** only its Codex text changed, so its
   scenario re-ran on the ChatGPT plan: **4/4**. [last-run.json](last-run.json) stays at the 42/42
   full run.
+- **2026-12-17 (Unreleased), after grill-me moved to rounds:** only its Codex text changed, so its
+  scenario re-ran on the ChatGPT plan: **4/4**. [last-run.json](last-run.json) stays at the 46/46
+  full run of 0.12.0.
 - **2026-12-09 (Unreleased), after trimming putdown's rename note and takenotes' "do not skip it" and
   "answer out loud" lines:** the Codex text of `putdown` and `takenotes` changed, so a full run started
   on the ChatGPT plan (Codex CLI `0.160.0`). It was cut off after the putdown scenario, before pickup,

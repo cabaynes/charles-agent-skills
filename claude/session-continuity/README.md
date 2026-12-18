@@ -37,21 +37,20 @@ Claude Code's context window is finite. As a session grows, you hit limits. Thre
 
 ### What it does
 
-Keeps `OPEN-THREADS.md`, the project's living to-do list. Four fixed open sections — **Due now**, **Decisions waiting on you**, **Work waiting on the agent**, **Waiting on outside parties** — with one dated line per item, then a **Closed** section with the same four groups where finished items live for 60 days as outcomes:
+Keeps `OPEN-THREADS.md`, the project's living to-do list. It's laid out like a small planning board: `##` for an area (most folders have one, named after the project), `###` for a project inside it, and one line per task. Each task has a short ID you can refer to ("do T-7"), a plain-words headline, its status, whose turn it is and any due date. The details go underneath. Finished tasks move to a **Closed** section, rewritten as what actually happened, and stay there for 60 days:
 
 ```markdown
-## Work waiting on the agent
+## my-shop
 ### checkout
-- [ ] Apply the coupon-stacking rule in `cart/totals.ts` once pricing signs off — added 2026-10-12 (session)
+- [ ] T-7 Cap coupon stacking at one code — Not Started · waiting on you · added 2026-10-12 (session)
+  Pricing has to sign off on the rule before it goes into `cart/totals.ts`.
 
 ## Closed
-Outcomes, newest first, kept 60 days. Same four groups as above.
-
-### Work waiting on the agent
-- [x] Coupon stacking now capped at one code per order in `cart/totals.ts`, commit `a1b2c3d` — added 2026-09-30 (putdown), closed 2026-10-12
+Outcomes, newest first, kept 60 days.
+- [x] T-4 my-shop › checkout: free-shipping threshold raised to $75 in `cart/shipping.ts`, commit `a1b2c3d` — added 2026-09-30 (putdown), closed 2026-10-12
 ```
 
-Four modes: `add` (park something, in the right section, merged with any existing line about it), `done` (rewrite the line as its outcome — the decision made, or what shipped and where it's logged — and move it under Closed, keeping the original date and source), `list` (counted per open section, overdue items flagged, items older than 60 days marked with their age, then one line with the count closed in the last 60 days), and `reconcile` (what `/putdown` runs: closes what the session finished, adds what it left over, moves expired dates up, and prunes Closed past 60 days — git history is the archive beyond that).
+Four modes: `add` (park something under the right area and project, merged with any existing line about it), `done` (rewrite the line as its outcome, meaning the decision made or what shipped and where it's logged, and move it under Closed, keeping the original date and source), `list` (grouped by area and project, with counts of what's in progress and whose turn it is, overdue items flagged, items older than 60 days marked with their age, then one line with the count closed in the last 60 days), and `reconcile` (what `/putdown` runs: it closes what the session finished, adds what it left over, marks started work as in progress, and prunes Closed past 60 days, since git history is the archive beyond that). A file in the earlier fixed-section layout is converted the first time any mode touches it.
 
 ### Why it exists
 
@@ -64,7 +63,7 @@ At the repo root for a **private** repo (git-tracked, so web sessions see it and
 ### How it fits with the others
 
 - **`/takenotes`** hands it to-dos: "remember to do X later" is a task, not a fact, so the scope gate routes it to `/openthreads add` and stops. A memory that's secretly a to-do list gets its tasks moved over when reconciled.
-- **`/putdown`** reconciles it: moves what the session finished into Closed as outcomes, moves in anything from "Immediate next steps" / "Blockers" / "Must address" that *won't* be picked up next session, prunes Closed past 60 days, and reports `openthreads: 2 closed, 3 added, 1 now due, 0 pruned`. The two files never carry the same line.
+- **`/putdown`** reconciles it: moves what the session finished into Closed as outcomes, moves in anything from "Immediate next steps" / "Blockers" / "Must address" that *won't* be picked up next session, prunes Closed past 60 days, and reports `openthreads: 2 done, 3 added, 1 started, 0 pruned`. The two files never carry the same line.
 - **`/pickup`** reads it and never writes it: the open counts, overdue items, the oldest date — and, only when something was closed after the putdown it's resuming, one line saying so.
 - **The built-in task list** still handles what you're doing *right now*. Open threads are for what no session owns yet.
 

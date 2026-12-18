@@ -27,9 +27,9 @@ assets/            images used by the README (the loop diagram is a hand-written
 |---|---|---|
 | `claude/session-continuity/putdown/SKILL.md` | **canonical here** (hand-maintained fork: degrades gracefully without /takenotes) | Edit directly |
 | `claude/session-continuity/takenotes/SKILL.md` | **canonical here** (hand-maintained fork: detects the shared-memory symlink pattern instead of requiring it) | Edit directly |
-| `claude/session-continuity/openthreads/SKILL.md` | **canonical here** (hand-maintained fork: the local version's worked examples name private projects and a personal task manager; the public one keeps them generic and heads the "Work" section tool-neutrally) | Edit directly; `snapshot.sh` still sanitizes + residue-checks it |
+| `claude/session-continuity/openthreads/SKILL.md` | **canonical here** (hand-maintained fork: the local version adds a planner add-on (`planner.md`) that mirrors a personal task manager, and names private projects; the public one is the same file format without the add-on) | Edit directly; `snapshot.sh` still sanitizes + residue-checks it |
 | `claude/session-continuity/lookback/SKILL.md` (+ `README.md`, `scripts/`) | **canonical here** (the local install at `~/.claude/skills/lookback` is a copy of this folder, minus `test_sessions.py`). `scripts/` is carried byte-for-byte into `codex/lookback/` by `build-codex.py`; `scripts/test_sessions.py` is the unit suite: `cd claude/session-continuity/lookback/scripts && python3 -m unittest test_sessions` | Edit directly |
-| `claude/session-continuity/pickup/SKILL.md` | `~/.claude/skills/pickup/SKILL.md` | `snapshot.sh` |
+| `claude/session-continuity/pickup/SKILL.md` | **canonical here** since 2026-12-18 (hand-maintained fork: the local version calls the maintainer's own workspace scripts and the planner add-on; the public one uses plain checks) | Edit directly; `snapshot.sh` still sanitizes + residue-checks it |
 | `claude/skill-dict/SKILL.md` | `~/.claude/skills/skill-dict/SKILL.md` | `snapshot.sh` |
 | `claude/skill-dict/references/*.md` | `~/.claude/skills/skill-dict/references/*.md` | `snapshot.sh` |
 | `claude/newproject/SKILL.md` | **this file is canonical here** (parameterized fork) | Edit directly |
@@ -43,10 +43,18 @@ assets/            images used by the README (the loop diagram is a hand-written
 
 ## Releasing an edit to an existing skill
 
-You changed `~/.claude/skills/putdown/SKILL.md` (or `pickup`, or `skill-dict`). To ship that change:
+You changed a local skill in `~/.claude/skills/`. To ship that change:
 
 ```bash
-# 1. Refresh the repo snapshot (copy + sanitize)
+# 0. See every local change that isn't published yet (copies nothing; exits 1 if there are any)
+bash ~/CLAUDE/charles-agent-skills/scripts/snapshot.sh --check
+#    Auto-copied skills (grill-me, skill-dict) are published by step 1.
+#    Hand-maintained forks (pickup, putdown, takenotes, openthreads, newproject) list the local
+#    changes made since their last port: port the generic part into claude/ by hand, then save
+#    the new baseline with `snapshot.sh --mark <skill>`. A change that only fits your own setup
+#    still gets marked, so the next check starts clean. Run this before every release.
+
+# 1. Refresh the repo snapshot (copy + sanitize the auto-copied skills)
 bash ~/CLAUDE/charles-agent-skills/scripts/snapshot.sh
 
 # 2. Review the diff

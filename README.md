@@ -29,7 +29,7 @@ Starts a fresh session by finding the latest handoff and the open threads, brief
 
 ### 2. `/openthreads`
 
-Keeps the project's living to-do list in one file: parked ideas, decisions waiting on you, work nobody has picked up yet. Finished items become a 60-day log of outcomes.
+Keeps the project's living to-do list in one file: parked ideas, decisions waiting on you, work nobody has picked up yet. Each task gets a short ID you can refer to ("do T-7") and says whose turn it is, and finished tasks become a 60-day log of outcomes.
 
 **When to use it:** As you work, whenever something gets parked: an idea for later, a question for someone else, a task no session owns yet. Putdown sweeps up anything you forgot.
 

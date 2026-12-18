@@ -62,6 +62,15 @@ npm view <package> version 2>/dev/null
 
 Compare to the entry's `version:` field.
 
+### Personal copies of someone else's skill (entry has an `upstream-check:` field)
+
+Some entries are a skill copied from its author's GitHub repo and then changed locally. They are not
+installed through a marketplace, so the checks above don't see them. Run the
+entry's `upstream-check:` command: it compares the base recorded in the skill's `UPSTREAM.json` with the author's
+repo, read-only. Exit 0 = up to date; exit 10 = the author has new commits (it lists them and the changed files).
+The update command for the table is "merge by hand: follow the skill's LOCAL-CHANGES.md", never a re-download,
+which would wipe the local changes.
+
 ### `source: self-authored`
 
 Skip (no upstream).

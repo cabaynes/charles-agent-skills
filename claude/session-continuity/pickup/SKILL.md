@@ -78,12 +78,15 @@ In parallel:
 - Read the user's auto-memory `MEMORY.md` index (already loaded by the harness, but re-confirm)
 - Read the project's **`OPEN-THREADS.md`** if one exists — at the repo root for a private repo, or at
   `~/.claude/putdowns/<project-slug>/OPEN-THREADS.md` for a public one (the `/openthreads`
-  skill owns the file and its placement rule). Count the open `- [ ]` items per `##` section — the
-  `## Closed` section at the bottom is not counted — note any `due YYYY-MM-DD` already past, and the
-  oldest `added` date. Also check Closed for any `- [x]` line whose `closed YYYY-MM-DD` is **later
-  than the putdown's date** (the `YYYY-MM-DD` in its filename): those were closed after the handoff,
-  on another surface or by hand. Same-day closes can't be told apart from the putdown's own
-  reconcile, so they don't count.
+  skill owns the file and its placement rule). The file is organized `## <area>` → `### <project>` →
+  `- [ ]` task lines, each carrying `<status> · waiting on <who> · due … · added …` (older files still
+  have the fixed `## Due now / Decisions / Work / Outside` sections — count those the same way; the
+  `## Closed` section at the bottom is never counted). Count the open tasks per `##`, how many are
+  `In Progress`, how many are `waiting on you`, how many have a `due` within 7 days and how many are
+  already past, and the oldest `added` date. Also check Closed for any `- [x]` line whose
+  `closed YYYY-MM-DD` is **later than the putdown's date** (the `YYYY-MM-DD` in its filename): those
+  were closed after the handoff, on another surface or by hand. Same-day closes can't be told apart
+  from the putdown's own reconcile, so they don't count.
 
 If git state has drifted significantly from what the putdown described (e.g. new commits, files modified outside what was listed), flag this to the user — the world may have moved since the putdown.
 
@@ -167,8 +170,8 @@ Resumed from: <putdown file path> (<how long ago it was written>)
 
 **Blockers waiting on you:** <list, or "none">
 
-**Open threads:** <N open — Due now X · Decisions Y · Work Z · Outside W; "M overdue" if any; oldest from <date>>
-<the "Due now" items verbatim, then the top 2–3 others — omit the whole block if there is no OPEN-THREADS.md>
+**Open threads:** <N open across <the ## areas> — In Progress X · waiting on you Y · due within 7 days Z (W overdue); oldest from <date>>
+<the overdue and due-soon tasks verbatim, then the top 2–3 others — omit the whole block if there is no OPEN-THREADS.md>
 <Only if a Closed line is dated after this putdown's day: "Closed since that putdown: <N> — <first outcome, truncated>". Otherwise say nothing about Closed.>
 
 <If git state has drifted, or an Environment-state precondition failed (no restart since the putdown, a server not running), or the memory index is near/over its limit: a "⚠️ Note:" line for each, saying what to do.>

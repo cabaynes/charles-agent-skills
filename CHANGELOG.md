@@ -22,6 +22,24 @@ All notable changes to this project will be documented here. Format roughly foll
 - **takenotes:** dropped the repeated "do not skip it" lines and changed "answer this question out loud, every run" to
   "check this question before moving on". Current models follow a rule stated once, and they already think before
   they answer, so writing the answer out only added output. Found with `/doctor prompt-audit`.
+- **openthreads has a new layout.** `OPEN-THREADS.md` is now laid out like a small planning board: `##` for an area
+  (most folders have one, named after the project), `###` for a project inside it, and one line per task. Each task
+  has a short ID (`T-7`) you can refer to in conversation, a plain-words headline, its status (`Not Started` or
+  `In Progress`), whose turn it is (`waiting on you`, `waiting on the agent`, or an outside party) and any due date,
+  with the details underneath. This replaces the four fixed sections (Due now, Decisions, Work, Outside), so one
+  project's work stays together. A file in the old layout is converted the first time any mode touches it, with
+  every task kept and old Closed lines left as they were. An existing file now always stays where it is, even when the skill can't tell whether the repo is public; it says so and leaves the move to you. The description didn't change, so the trigger eval still
+  applies.
+- **pickup and putdown match the new layout.** pickup's briefing counts tasks per area, how many are in progress,
+  how many are waiting on you, and what's due within 7 days or overdue. putdown's summary line now reads
+  `openthreads: 2 done, 3 added, 1 started, 0 pruned`.
+- **skill-dict checks personal copies of other people's skills.** An entry with an `upstream-check:` field (a skill
+  copied from its author's repo and changed locally) is checked with that command, and the update is a merge by
+  hand, never a re-download that would wipe the local changes.
+- **For maintainers: pickup is now a hand-maintained public version**, like putdown, takenotes and openthreads,
+  because the maintainer's local copy calls scripts only that workspace has. `scripts/snapshot.sh --check` lists
+  every local change that isn't published yet, and `--mark <skill>` records a port. The residue check also catches
+  workspace script paths and private names now. See MAINTAINING.md.
 - **grill-me asks in rounds**, taken from Matt Pocock's `grilling` skill. Each round asks every question that can be
   answered now, numbered, with a recommended answer, and worded so that "yes" accepts it. It also saves the session
   file after every reply instead of when a topic closes, names the file from the topic instead of asking for a name,

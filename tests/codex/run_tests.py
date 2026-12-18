@@ -195,33 +195,64 @@ def t_openthreads(e, R):
           "one OPEN-THREADS.md, at the repo root or $CODEX_HOME/putdowns/app/ " + str([str(p.relative_to(e.root)) for p in found]))
     f = found[0] if found else places[0]
     text = f.read_text() if f.exists() else ""
-    check(R, "openthreads", len(re.findall(r"^## ", text, re.M)) == 5 and len(re.findall(r"^### ", text.split("## Closed")[-1], re.M)) == 4,
-          "file has the five fixed ## sections, Closed with its four ### groups")
-    check(R, "openthreads", re.search(r"^- \[ \] .*seed.*added 20\d\d-\d\d-\d\d.*due 2026-11-01", text, re.M | re.I),
-          "item is one dated line carrying its due date")
+    check(R, "openthreads", len(re.findall(r"^## ", text, re.M)) == 2 and "## Closed" in text and "Due now" not in text,
+          "file has one ## area and ## Closed, none of the old fixed sections")
+    check(R, "openthreads", re.search(r"^- \[ \] T-1 .*— (Not Started|In Progress) · waiting on .*due 2026-11-01.*added 20\d\d-\d\d-\d\d", text, re.M)
+          and re.search(r"seed", text, re.I),
+          "task is one line: ID T-1, status, whose turn, due date, added date")
     rc2, last2, secs2 = e.codex("openthreads-2", "$openthreads add park this idea for later: a --dry-run flag "
                                 "that prints what cli.py would do without writing anything", e.app)
     text2 = f.read_text() if f.exists() else ""
-    check(R, "openthreads", rc2 == 0 and re.search(r"dry.?run", text2, re.I) and text2.count("- [ ]") == 2,
-          f"second add appends a second item, no duplicates ({secs2}s)")
+    check(R, "openthreads", rc2 == 0 and re.search(r"dry.?run", text2, re.I) and text2.count("- [ ]") == 2
+          and re.search(r"^- \[ \] T-2 ", text2, re.M),
+          f"second add appends task T-2, no duplicates ({secs2}s)")
     rc3, last3, secs3 = e.codex("openthreads-list", "$openthreads list", e.app)
     text3 = f.read_text() if f.exists() else ""
     check(R, "openthreads", rc3 == 0 and re.search(r"seed", last3, re.I) and re.search(r"dry.?run", last3, re.I)
-          and re.search(r"\(\d+\)", last3) and re.search(r"Closed in the last 60 days: 0", last3),
-          f"list prints both items with section counts and the closed count ({secs3}s)")
+          and re.search(r"\b2 open\b", last3) and re.search(r"Closed in the last 60 days: 0", last3),
+          f"list prints both tasks, the open count and the closed count ({secs3}s)")
     check(R, "openthreads", text3 == text2, "list does not rewrite the file")
     rc4, last4, secs4 = e.codex("openthreads-done", "$openthreads done the --seed flag tests: they shipped "
                                 "in tests/test_seed.py, 4 cases, all passing", e.app)
     text4 = f.read_text() if f.exists() else ""
     open_part, _, closed_part = text4.partition("## Closed")
     check(R, "openthreads", rc4 == 0 and "seed" not in open_part.lower() and re.search(r"dry.?run", open_part, re.I)
-          and len(re.findall(r"^## ", text4, re.M)) == 5,
-          f"done removes that line from the open sections only ({secs4}s)")
-    check(R, "openthreads", re.search(r"^- \[x\] .*test_seed\.py.*added 20\d\d-\d\d-\d\d \((user|session)\), closed 20\d\d-\d\d-\d\d\s*$", closed_part, re.M)
+          and len(re.findall(r"^## ", text4, re.M)) == 2,
+          f"done removes that task and its details from the open part only ({secs4}s)")
+    check(R, "openthreads", re.search(r"^- \[x\] T-1 .*test_seed\.py.*added 20\d\d-\d\d-\d\d \((user|session)\), closed 20\d\d-\d\d-\d\d\s*$", closed_part, re.M)
           and "- [ ]" not in closed_part,
-          "closed line is the outcome under Closed, keeping added date + source, with a closed date")
+          "closed line keeps ID T-1, is the outcome, keeps added date + source, has a closed date")
     check(R, "openthreads", int(sh("git rev-list --count HEAD", cwd=e.app)) == 1, "made no commit")
     e.threads = f if f.exists() else None
+
+    # An OPEN-THREADS.md in the earlier fixed-section layout is converted on first touch.
+    old = e.work / "old-layout"
+    old.mkdir()
+    sh("git init -q -b main", cwd=old)
+    (old / "OPEN-THREADS.md").write_text(
+        "# Open threads — old-layout\n\nProject backlog.\n\n"
+        "## Due now / time-sensitive\n- [ ] Renew the TLS cert on the staging box — added 2026-10-01 (user), due 2026-12-01\n\n"
+        "## Decisions waiting on you\n- [ ] Pick Postgres or SQLite for the cache — added 2026-10-02 (session)\n\n"
+        "## Work waiting on the agent\n### api\n- [ ] Add retries to `client.py` fetch() — added 2026-10-03 (putdown)\n\n"
+        "## Waiting on outside parties\n- [ ] Vendor Acme to send the sandbox key — added 2026-10-04 (session)\n\n"
+        "## Closed\nOutcomes, newest first, kept 60 days. Same four groups as above.\n\n"
+        "### Due now / time-sensitive\n\n### Decisions waiting on you\n- [x] Chose MIT for the license — added 2026-09-20 (user), closed 2026-11-30\n\n"
+        "### Work waiting on the agent\n\n### Waiting on outside parties\n")
+    rc5, last5, secs5 = e.codex("openthreads-convert", "$openthreads list", old)
+    # An existing file stays where it is, even though this repo's visibility can't be checked.
+    places5 = [old / "OPEN-THREADS.md", e.home / "putdowns" / "old-layout" / "OPEN-THREADS.md"]
+    found5 = [p for p in places5 if p.exists()]
+    check(R, "openthreads", found5 == [old / "OPEN-THREADS.md"],
+          "converted in place, not moved " + str([str(p.relative_to(e.root)) for p in found5]))
+    t5 = found5[0].read_text() if found5 else ""
+    o5, _, c5 = t5.partition("## Closed")
+    check(R, "openthreads", rc5 == 0 and not re.search(r"^## (Due now|Decisions|Work waiting|Waiting on outside)", t5, re.M)
+          and len(re.findall(r"^- \[ \] T-\d+ ", o5, re.M)) == 4,
+          f"old-layout file converted: fixed sections gone, all 4 tasks kept with T- IDs ({secs5}s)")
+    check(R, "openthreads", re.search(r"Postgres.*\n?.*waiting on you|waiting on you.*\n?.*Postgres", o5, re.I)
+          and re.search(r"Acme.*\n?.*waiting on (vendor )?Acme|waiting on (vendor )?Acme", o5, re.I)
+          and re.search(r"due 2026-12-01", o5) and "Chose MIT for the license" in c5,
+          "conversion maps whose turn from the old sections, keeps the due date and the old Closed line")
 
 
 def t_putdown(e, R):

@@ -112,6 +112,13 @@ Session Continuity Loop rather than on its own.
 - **2026-11-01 (0.11.7), after shortening `grill-me`:** only its Codex text changed, so its
   scenario re-ran on the ChatGPT plan: **4/4**. [last-run.json](last-run.json) stays at the 42/42
   full run.
+- **2026-12-18 (Unreleased), after openthreads moved to the area → project → task layout:** the
+  openthreads scenario now checks task IDs, status and whose turn on each line, and has a new
+  conversion case: a file in the old fixed-section layout is converted in place (not moved), with
+  all four tasks kept and the old Closed line left as it was. openthreads **13/13** (final wording);
+  putdown, pickup and skill-dict re-ran on the new text, **16/16** (in the run just before the
+  stay-in-place line was added to openthreads, which doesn't touch their paths).
+  [last-run.json](last-run.json) stays at the 46/46 full run of 0.12.0.
 - **2026-12-17 (Unreleased), after grill-me moved to rounds:** only its Codex text changed, so its
   scenario re-ran on the ChatGPT plan: **4/4**. [last-run.json](last-run.json) stays at the 46/46
   full run of 0.12.0.

@@ -39,9 +39,11 @@ the file. Non-git folders: the folder root. Check visibility the way `$putdown` 
 `$CODEX_DIR/putdowns/` location and say so — a to-do
 
 @@ replace
-`session`, `putdown`, or a memory filename.
+source is `user`, `session`, `putdown`, or a
+   memory filename
 @@ with
-`session`, `putdown`, or a note filename.
+source is `user`, `session`, `putdown`, or a
+   note filename
 
 @@ replace
 | What to do *right now*, within this session | the built-in task list, never this file |
@@ -51,10 +53,10 @@ the file. Non-git folders: the folder root. Check visibility the way `$putdown` 
 | A fact, a preference, a dead end, how a tool behaves | `$takenotes` → a note or AGENTS.md |
 
 @@ replace
-4. If the item was a *Decision* and the user just made it, the decision itself may be worth a memory
+4. If the task was a decision and the user just made it, the decision itself may be worth a memory
    or a CLAUDE.md line — mention that, don't do it unasked.
 @@ with
-4. If the item was a *Decision* and the user just made it, the decision itself may be worth a note
+4. If the task was a decision and the user just made it, the decision itself may be worth a note
    or an AGENTS.md line — mention that, don't do it unasked.
 
 @@ replace
@@ -70,12 +72,17 @@ the file. Non-git folders: the folder root. Check visibility the way `$putdown` 
 `add` and `done` also leave the file for `$putdown` (or the user) to commit, unless asked.
 
 @@ replace
-- **One copy.** If an item exists as a memory, a putdown "Must address" line, *and* here, the next
+- **One copy.** If a task exists as a memory, a putdown "Must address" line, *and* here, the next
   agent can't tell which is current. A to-do belongs here; a memory that is secretly a to-do
   (`project_x` with "still needs a reply") should move here when `/takenotes` next touches it.
 @@ with
-- **One copy.** If an item exists as a note, a putdown "Must address" line, *and* here, the next
+- **One copy.** If a task exists as a note, a putdown "Must address" line, *and* here, the next
   agent can't tell which is current. A to-do belongs here; a note that is secretly a to-do
   (`project_x` with "still needs a reply") should move here when `$takenotes` next touches it.
 
 @@ allow shared with the Claude Code version of this
+
+@@ replace
+never stop to ask here: `reconcile` runs inside `/putdown` with
+@@ with
+never stop to ask here: `reconcile` runs inside `$putdown` with

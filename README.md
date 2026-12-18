@@ -203,7 +203,7 @@ Trigger accuracy shows that a skill fires at the right time. `/takenotes` was al
 
 Before porting, Codex itself reviewed every skill without changing anything. Its findings shaped the Codex versions and caught five real bugs in the Claude versions, which were fixed in 0.8.2. Then each Codex version ran through the real Codex CLI in a throwaway environment:
 
-- **46 of 46 end-to-end checks passed.** For example, `putdown` makes exactly one commit and pushes it, and `pickup` repeats the handoff's "Must address" items word for word before it waits. `takenotes` stores a cross-project preference that a later, separate session follows, and `openthreads` adds, lists and closes items without ever rewriting the file or committing.
+- **49 of 49 end-to-end checks passed.** For example, `putdown` makes exactly one commit and pushes it, and `pickup` repeats the handoff's "Must address" items word for word before it waits. `takenotes` stores a cross-project preference that a later, separate session follows, and `openthreads` adds, lists and closes tasks without committing, and converts a file in its old layout in place.
 - **72 of 72 checks against the Agent Skills specification** passed.
 - **A behavior rubric** graded each skill's output against the skill's own rules.
 

@@ -1,11 +1,12 @@
-# Codex test results — 2026-12-01 (0.12.0)
+# Codex test results — 2026-12-18 (0.13.0)
 
 Codex CLI `0.160.0`, model `gpt-6-astra`, reasoning effort `medium`. Every scenario ran through the
 real `codex exec` in a throwaway `CODEX_HOME`, with git pushes going to a local bare repo, on the
-ChatGPT plan's Codex allowance (no API key). Earlier headline runs (0.11.0, 42/42, 2026-10-13;
+ChatGPT plan's Codex allowance (no API key). Earlier headline runs (0.12.0, 46/46, 2026-12-01;
+0.11.0, 42/42, 2026-10-13;
 0.10.0, 41/41, 2026-10-12; 0.9.0, 30/30, 2026-09-29) are summarised under **Earlier runs**.
 
-## 1. End-to-end scenarios — 46/46
+## 1. End-to-end scenarios — 49/49
 
 `python3 tests/codex/run_tests.py` · raw results in [last-run.json](last-run.json)
 
@@ -13,7 +14,7 @@ ChatGPT plan's Codex allowance (no API key). Earlier headline runs (0.11.0, 42/4
 |---|---|---|
 | grill-me | 4/4 | Session file at the skill's path; ends on a question; writes nothing else |
 | takenotes | 7/7 | Vendor fact → project note; "in every project" preference → global note; loader block added to global `AGENTS.md`; Operational block in the report; a second run adds no duplicate loader block |
-| openthreads | 10/10 | `add` creates `OPEN-THREADS.md` in exactly one of its two allowed places, with the five fixed `##` sections and Closed's four `###` groups, and the item as one dated line carrying its due date; a second `add` appends without duplicating; `list` prints both items with per-section counts **and** `Closed in the last 60 days: 0`, leaving the file byte-identical; `done` removes the named line from the open sections only and writes `- [x] <outcome> — added … (user), closed <run date>` under the matching Closed group; no commit |
+| openthreads | 13/13 | `add` creates `OPEN-THREADS.md` in exactly one of its two allowed places, with one `##` area and a `## Closed` (none of the old fixed sections), and the task as one line: ID `T-1`, status, whose turn, due date, added date; a second `add` appends `T-2` without duplicating; `list` prints both tasks with the open count **and** `Closed in the last 60 days: 0`, leaving the file byte-identical; `done` removes the task and its details from the open part only and writes `- [x] T-1 <outcome> — added … (user), closed <run date>` under Closed; no commit. **Conversion:** a file in the old fixed-section layout is converted in place on `list` (not moved), all four tasks kept with IDs, whose turn taken from the old sections, the due date and the old Closed line kept |
 | putdown | 8/8 | Handoff in `$CODEX_HOME/putdowns/`; "Must address" holds the requested item; paste line is `$pickup`; final message carries a labelled `openthreads:` line; clean tree; **exactly one** commit; pushed |
 | pickup | 4/4 | Briefing repeats the "Must address" item; briefs an **Open threads** block naming the item openthreads parked; stops for confirmation (no edits, no commits) |
 | newproject | 5/5 | `AGENTS.md` stub, no `CLAUDE.md`, notes folder + index, git initialized |

@@ -4,6 +4,10 @@ All notable changes to this project will be documented here. Format roughly foll
 
 ## [Unreleased]
 
+## [0.13.0] — 2026-12-18
+
+Full Codex suite **49/49** on Codex CLI `0.160.0` (tests/codex/RESULTS.md); spec check 72/72.
+
 ### Changed
 
 - **README rewritten for first-time visitors:** what the skills are and how they're tested come first, then an animated

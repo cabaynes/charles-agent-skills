@@ -108,6 +108,7 @@ Use this structure exactly — the next agent will be reading it cold:
 
 **CWD**: <absolute path>
 **Branch / git state**: <branch, ahead/behind, dirty file count>
+**Session title**: <3–7 plain words naming the work, e.g. "Checkout page tax rounding bug" — no quotes, backticks or `$`; never "putdown", "pickup" or "session">
 **Session goal (this conversation)**: <one paragraph — what the user came to do>
 
 ## Where we are right now

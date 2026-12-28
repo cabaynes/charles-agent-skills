@@ -116,6 +116,9 @@ if [ "${1:-}" = "--check" ]; then
     done
   done
   lb_diff="$(diff -rq -x __pycache__ -x test_sessions.py "${PUBLIC_SKILLS}/session-continuity/lookback" "${LOCAL_SKILLS}/lookback" 2>&1 || true)"
+  ns="putdown/scripts/name_session.py"
+  echo "${ns} (canonical here; the local install is a copy):"
+  if cmp -s "${PUBLIC_SKILLS}/session-continuity/${ns}" "${LOCAL_SKILLS}/${ns}"; then echo "  ok"; else echo "  DIFFERS or missing locally"; DRIFT=1; fi
   echo "lookback (canonical here; the local install is a copy):"
   if [ -n "$lb_diff" ]; then echo "$lb_diff" | sed 's/^/  DIFFERS      /'; DRIFT=1; else echo "  ok"; fi
   [ "$DRIFT" -eq 0 ] && echo "No unpublished local changes." || echo "Unpublished local changes above: port or publish them before releasing."

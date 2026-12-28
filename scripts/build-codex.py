@@ -42,6 +42,8 @@ SKILLS = {
 # Files copied from each Claude skill folder into its Codex folder (README.md is Claude install
 # docs, so it is not carried over; the repo INSTALL.md covers Codex).
 CARRY = ("SKILL.md", "LICENSE", "references")
+# Helper scripts that drive Claude Code itself, so they have no use in Codex.
+CLAUDE_ONLY_SCRIPTS = {"name_session.py", "test_name_session.py"}
 LEAKS = re.compile(
     r"AskUserQuestion|TodoWrite|CLAUDE_CODE_ENTRYPOINT|~/\.claude|\$HOME/\.claude|"
     r"CLAUDE\.md|MEMORY\.md|Claude Code|\bSkill tool\b|/clear\b|allowed-tools|argument-hint"
@@ -176,7 +178,7 @@ def build(only=None):
         sdir = src / "scripts"
         if sdir.is_dir():  # tool-neutral helper scripts: carried byte for byte, no overlay or leak check
             for f in sorted(sdir.iterdir()):
-                if f.is_file() and f.name != "test_sessions.py" and f.suffix != ".pyc":
+                if f.is_file() and f.name != "test_sessions.py" and f.name not in CLAUDE_ONLY_SCRIPTS and f.suffix != ".pyc":
                     scripts[f"scripts/{f.name}"] = f.read_bytes()
         try:
             allows = apply_ops(files, parse_overlay(overlay.read_text()), name)

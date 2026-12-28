@@ -4,6 +4,16 @@ All notable changes to this project will be documented here. Format roughly foll
 
 ## [Unreleased]
 
+### Added
+
+- **pickup + putdown name the session after the work** (Claude Code). Claude Code titles a session from its first
+  message, so every session opened with `/pickup` looked the same in the `/resume` list. Handoffs now carry a
+  `**Session title**:` line, and both skills set it as the session's name through the built-in `/rename`
+  (`putdown/scripts/name_session.py`, needs `python3`; no hook or settings change). A name you typed yourself is
+  kept; one that `/clear` carried over from the last session is replaced. If naming fails, the skill shows a
+  `/rename` line to type. Tested on Claude Code 2.1.358. Codex handoffs carry the title line too, but the Codex
+  versions don't rename the chat.
+
 ## [0.13.0] — 2026-12-18
 
 Full Codex suite **49/49** on Codex CLI `0.160.0` (tests/codex/RESULTS.md); spec check 72/72.

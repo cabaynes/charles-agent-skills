@@ -67,6 +67,10 @@ At the repo root for a **private** repo (git-tracked, so web sessions see it and
 - **`/pickup`** reads it and never writes it: the open counts, overdue items, the oldest date — and, only when something was closed after the putdown it's resuming, one line saying so.
 - **The built-in task list** still handles what you're doing *right now*. Open threads are for what no session owns yet.
 
+## Sessions named after the work
+
+Claude Code titles a session from its first message, so a history full of sessions that opened with `/pickup` is a list of lookalikes. `/putdown` and `/pickup` fix that by naming the session after the work ("Checkout page tax rounding bug"), so you can find it again in `/resume`. A name you typed yourself is kept. It needs `python3`, and no settings change.
+
 ## `/takenotes`: keep what you learned
 
 ### What it does

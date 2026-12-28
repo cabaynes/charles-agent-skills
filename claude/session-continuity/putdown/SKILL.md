@@ -140,6 +140,7 @@ Use this structure exactly — the next agent will be reading it cold:
 
 **CWD**: <absolute path>
 **Branch / git state**: <branch, ahead/behind, dirty file count>
+**Session title**: <3–7 plain words naming the work, e.g. "Checkout page tax rounding bug" — no quotes, backticks or `$`; never "putdown", "pickup" or "session">
 **Session goal (this conversation)**: <one paragraph — what the user came to do>
 
 ## Where we are right now
@@ -201,6 +202,17 @@ install, enable, disable, or update a plugin, MCP server, hook, or skill, or edi
 loaded through `/clear` — it reads them only at launch. Write `yes — <what changed>`, put "quit and
 relaunch `claude`" (never "`/clear`") on the manual-steps line, and use the restart wording in Step 5.
 
+## Step 4.2 — Name this session
+
+Run this once the handoff file is saved, with the same words as its `**Session title**:` line:
+
+```bash
+python3 "${CLAUDE_SKILL_DIR}/scripts/name_session.py" "<session title>"
+```
+
+It names the conversation in the `/resume` list after the work instead of after its first message, and
+keeps any name the user typed. Keep the line it prints for Step 5. If the script is missing, skip this step.
+
 ## Step 4.4 — Reconcile the project's open threads (invoke `/openthreads reconcile`)
 
 **Invoke the `openthreads` skill in `reconcile` mode and follow it to completion before continuing.**
@@ -248,6 +260,7 @@ After saving, print to chat — in this exact order:
    or `openthreads: nothing to reconcile` / `openthreads: no OPEN-THREADS.md in this project` /
    `openthreads: not installed`. Same rule as takenotes: a silent absence looks like a skipped step.
 6. The commit + push result: `<branch> @ <short SHA> pushed to <repo>` — or a **prominent warning** if there was no remote or the push failed (that work is invisible to Claude Code on the web until pushed)
+7. The `session name: …` line from Step 4.2. If it says the name was not set, show the `/rename` line it gives in a code block, to type before clearing.
 
 Keep your final reply tight — the handoff document does the heavy lifting; don't summarize it again in chat.
 

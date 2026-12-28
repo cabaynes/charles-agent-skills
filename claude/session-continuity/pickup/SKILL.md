@@ -152,6 +152,21 @@ Over **12,000 characters or 200 lines**, or any line over 500 characters → one
 with the numbers (e.g. `⚠️ CLAUDE.md 38,963 / 12,000 chars — worth a trim pass`). Don't trim during
 a pickup; it's a flag, not a task. Under budget → say nothing.
 
+## Step 2a — Name the session
+
+Claude Code titles a session from its first message, so without this every session that opens with
+`/pickup` looks the same in the `/resume` list. As soon as you've read the putdown, run:
+
+```bash
+python3 "${CLAUDE_SKILL_DIR}/../putdown/scripts/name_session.py" "<title>"
+```
+
+`<title>` is the putdown's `**Session title**:` line. Older putdowns don't have one: write 3–7 plain
+words naming the work, from the session goal and "Where we are right now" (never "pickup", "handoff" or
+"continue"). Leave out quotes, backticks and `$`. The script keeps any name the user typed. If it prints
+a `/rename` line, pass that line on in the brief; otherwise don't mention it. If the script is missing,
+skip this step.
+
 ## Step 3 — Brief the user
 
 Reply with a tight summary so the user can confirm you've loaded the right context. Structure:

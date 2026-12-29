@@ -4,6 +4,11 @@ All notable changes to this project will be documented here. Format roughly foll
 
 ## [Unreleased]
 
+## [0.14.0] — 2026-12-28
+
+Codex: openthreads, putdown and pickup re-run end to end, 25/25; spec check 72/72. The other five Codex skills are
+unchanged since 0.13.0 and were not re-run.
+
 ### Added
 
 - **pickup + putdown name the session after the work** (Claude Code). Claude Code titles a session from its first

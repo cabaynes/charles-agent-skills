@@ -36,6 +36,10 @@ ls ~/.claude/skills/{pickup,openthreads,lookback,takenotes,putdown}/SKILL.md
 
 No environment-variable setup required.
 
+**Session names:** `/putdown` and `/pickup` name your session after the work, so you can find it in `/resume`. Both use one script, `putdown/scripts/name_session.py`, so copy the whole `putdown` folder, not just its `SKILL.md`. It needs `python3` (without it, sessions keep their automatic titles and everything else works). No hook or settings change.
+
+**Updating from 0.13.0 or earlier?** Update `pickup` and `putdown` together. Sessions you already have keep their old names; rename one by highlighting it in `/resume` and pressing `Ctrl+R`.
+
 ## 2. Optional: `/newproject`
 
 Bootstraps a new project directory with a starter `CLAUDE.md`, memory directory, optional git init, and optional umbrella-file entry.
@@ -157,6 +161,11 @@ Pass the slug as an argument: `/putdown <name>`. This happens when your CWD is a
 
 **`/pickup` can't find a putdown:**
 Make sure the putdown files exist at `~/.claude/putdowns/<project-slug>/`. If you're in a different CWD than when you ran `/putdown`, the project slug won't match — see the `/pickup` skill's "no putdown found" branch, which lists all available project slugs.
+
+**Sessions still show up as "Pickup putdown handoff" in `/resume`:**
+1. Check the script is there: `ls ~/.claude/skills/putdown/scripts/name_session.py`. If not, re-run the install line.
+2. Check `python3 --version` works.
+3. If the skill printed `session name: not set`, type the `/rename` line it gave you. `session name: kept your name` means you had already named that session, and the skills never replace a name you typed.
 
 **`/newproject` keeps asking about `WORKSPACE_DIR`:**
 Export it in your shell rc so it persists across sessions (see step 2 above).

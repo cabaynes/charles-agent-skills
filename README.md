@@ -61,6 +61,8 @@ Ends a session with a handoff note: where things stand, what's half-done, what m
 
 **Why I built it:** A fresh session wipes the agent's working memory. Without a handoff, every session starts from zero and repeats the same dead ends.
 
+**Finding a session later:** Claude Code names a session after your first message, so all of mine that started with `/pickup` had pretty much the same name in the `/resume` list. Now Putdown and Pickup name the session after the work instead, for example "Checkout page tax rounding bug". If you've already named a session yourself, they'll leave it alone. (This one is for Claude Code only.)
+
 ### Why it's five skills and not one
 
 Each one keeps a different kind of memory. A putdown is a note to your next session, and it goes stale once you act on it. A takenote is a fact you keep forever. An open thread is a task that outlives any one session, and the day it's done it becomes a one-line outcome that's kept for 60 days. Lookback reaches back into all of it, and into the old conversations themselves.
@@ -174,7 +176,7 @@ cp -r charles-agent-skills/codex/{pickup,openthreads,lookback,takenotes,putdown,
 
 Then start a new chat (`/new` in the CLI, `Cmd+N` in the app) and run them as `$pickup`, `$putdown` and so on.
 
-The workflow is the same in Codex; only the tool-specific parts change. `AGENTS.md` replaces `CLAUDE.md`, questions come as numbered lists in chat, and `/new` or a new chat replaces `/clear`. Codex has no memory a skill can write to, so `takenotes` saves Markdown notes that a short block in your global `AGENTS.md` loads each session. The full comparison is in [INSTALL.md](INSTALL.md#using-openai-codex-instead-or-as-well).
+The workflow is the same in Codex; only the tool-specific parts change. `AGENTS.md` replaces `CLAUDE.md`, questions come as numbered lists in chat, and `/new` or a new chat replaces `/clear`. Codex has no memory a skill can write to, so `takenotes` saves Markdown notes that a short block in your global `AGENTS.md` loads each session. The Codex versions don't rename your chats. The full comparison is in [INSTALL.md](INSTALL.md#using-openai-codex-instead-or-as-well).
 
 **If you're an agent installing these for someone:** find out which tool they use, copy that tool's folders into its skills folder as shown above, and tell them to start a fresh session. Don't mix them: the `claude/` versions call Claude-only tools, and the `codex/` versions call Codex's.
 

@@ -4,6 +4,9 @@ All notable changes to this project will be documented here. Format roughly foll
 
 ## [Unreleased]
 
+### Changed
+- /newproject: when the answer to the one-line description question runs to several sentences, the skill now writes the one-liner itself, keeps the full answer under Project goals in the starter file, and says which wording it chose (before, it had no guidance and could ask again or squeeze the whole idea into one line).
+
 ## [0.14.0] — 2026-12-28
 
 Codex: openthreads, putdown and pickup re-run end to end, 25/25; spec check 72/72. The other five Codex skills are

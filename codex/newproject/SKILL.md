@@ -51,6 +51,8 @@ Then ask:
 
 If `$WORKSPACE_DIR/AGENTS.md` doesn't exist, the description is optional — skip if blank.
 
+If the answer is longer than a line (several sentences or paragraphs describing the whole idea), don't ask again. Write the one-liner yourself, put the full answer under `## Project goals` in the project's starter file (Step 6) in place of the placeholder, and tell the user the one-line wording you chose so they can change it.
+
 ## Step 3 — Validate the name
 
 Must match `^[a-z][a-z0-9-]*$` — starts with lowercase letter, then lowercase alphanumerics and hyphens. If not, ask the user to choose a different name (don't auto-correct, since they may have a specific naming preference).
